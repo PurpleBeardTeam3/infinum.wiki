@@ -763,7 +763,7 @@
 >>     <h1>Reset your password</h1>
 >> #### in app/views/devise/mailer/reset_password_instructions.html.erb after @token add
 >>     , class: "button"
-# 04 Building the Timeline
+# 04. Building the Timeline
 >     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Timelines index show --no-test-framework --no-assets
 > #### in config/routes.rb change get 'timelines/index' \n get 'timelines/show' with
 >     authenticate :user do
@@ -1433,3 +1433,271 @@
 >>     }
 >> #### in app/views/posts/_form.html.erb change <div class="poster flex p-3"> with
 >>     <div class="poster flex <%= "p-3" unless thread %>">
+# 05. Pictures
+> ## Setup Active Storage
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails active_storage:install
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:migrate
+> ## Update picture model
+>> #### in app/models/picture.rb add
+>>     has_one_attached :file
+> ## Posting the Pictures
+>> #### in app/views/posts/_form.html.erb replace <%= f.submit "Say", class: "submit-btn" %> with
+>>     <div class="pictures">
+>>       <div class="picture-cont template">
+>>         <img class="picture">
+>>       </div>
+>>     </div> 
+>>     <div class="controls">
+>>       <div class="options">
+>>         <div class="option js-pictures-uploader">
+>>         <input type="file" multiple
+>>           id="picture_files"
+>>           name="post[pictures][]"
+>>           accept="image/*">
+>>         <%= evil_icon "ei-image" %>
+>>         </div>
+>>       </div>
+>>       <div>
+>>         <%= f.submit "Say", class: "submit-btn" %>
+>>       </div>
+>>     </div>
+>> #### in app/javascript/css/member/poster.css add
+>>     .body-member
+>>     .poster {
+>>       @apply bg-dark-700;
+>>     }
+>>     .body-member
+>>     .poster form {
+>>       @apply w-full;
+>>     }
+>>     .body-member.dark
+>>     .poster form textarea {
+>>       @apply bg-dark-700 w-full;
+>>       @apply resize-none;
+>>       @apply outline-none;
+>>     }
+>>     .body-member
+>>     .poster .submit-btn {
+>>       @apply rounded-full p-2 w-full float-right; 
+>>       @apply bg-indigo-800 text-white shadow;
+>>       color: #828d9f;
+>>       cursor: pointer;
+>>     }
+>>     @screen md{
+>>       .body-member
+>>       .poster .submit-btn {
+>>           @apply w-16;
+>>       }
+>>     }
+>>     .body-member
+>>     .poster .submit-btn:hover {
+>>       @apply bg-indigo-700 text-white;
+>>     }
+>>     .body-member
+>>     .poster form:focus-within > .submit-btn,
+>>     .body-member
+>>     .poster form:active >.submit-btn{
+>>       @apply bg-indigo-700 text-white;
+>>     }
+>>     .body-member
+>>     .poster .controls {
+>>       @apply mt-2;
+>>       @apply flex flex-wrap items-center justify-between;
+>>     }
+>>     .body-member
+>>     .poster .controls .options {
+>>       @apply block flex-grow flex items-center w-auto;
+>>     }
+>>     .body-member
+>>     .poster .controls .options .option {
+>>       @apply text-sm;
+>>     }
+>>     .body-member
+>>     .poster .controls .options .icon {
+>>       @aplly rounded-full allign-middle;
+>>       height: 31px;
+>>       width: 31px;
+>>       color: #a0aec0;
+>>     }
+>>     .body-member
+>>     .poster .controls .options .icon:hover {
+>>       @apply bg-teal-100 text-dark-800;
+>>       @apply cursor-pointer;
+>>       transition: all 0.25s ease;
+>>     }
+>>     .body-member
+>>     .poster .controls .options .icon:focus-within {
+>>       @apply bg-teal-100 text-dark-800;
+>>     }
+>>     .body-member
+>>     .poster .controls input[type='file'] {
+>>       @apply invisible block;
+>>       @apply w-0 h-0;
+>>     }
+>>     .body-member
+>>     .poster .pictures {
+>>       @apply mt-2;
+>>     }
+>>     .body-member
+>>     .poster .pictures .picture-cont {
+>>       @apply inline-block mr-2;
+>>     }
+>>     .body-member
+>>     .poster .pictures .picture-cont.template {
+>>       @apply hidden;
+>>     }
+>>     .body-member
+>>     .poster .pictures .picture-cont img {
+>>       @apply object-cover;
+>>       height: 80px;
+>>       width: 80px;
+>>     }
+>> #### in app/views/posts/_form.html.erb change <%= form_for Post.new, html: { id: form_id } do |f| %\> with
+>>     <%= form_with model: Post.new,
+>>       id: form_id,
+>>       multipart: true do |f| %>
+>> #### in app/views/posts/_form.html.erb in <script\>...</script\> change all with
+>>     <script type="text/javascript">
+>>       var clickHandler = (evt) => {
+>>         var formElm = evt.target.closest("form")
+>>         var textareaElm = formElm.querySelector("textarea")
+>>         if (evt.target && evt.target.classList.contains("icon")){
+>>         var parentElm = evt.target.parentElement
+>>         var parentClasses = parentElm.classList
+>>         if (parentClasses.contains("js-pictures-uploader")) {
+>>           var fileElm = parentElm.querySelector("input[type='file']")
+>>           fileElm.click()
+>>         }
+>>         return
+>>         } else if (evt.target) {
+>>           var parentElm = evt.target.parentElement
+>>           var parentClasses = parentElm.classList
+>>           if (parentClasses.contains("js-pictures-uploader")){
+>>             return
+>>           }
+>>         }
+>>         textareaElm.focus()
+>>       }
+>>       var revokeImageBlobUrl = (picturesElm) => {
+>>         var imgElms = picturesElm.querySelectorAll("img")
+>>         for (var i = 0; i < imgElms.length; i++) {
+>>           var imgElm = imgElms[i]
+>>           var blobUrl = imgElm.getAttribute("src")
+>>           if (blobUrl) {
+>>             URL.revokeObjectURL(blobUrl)
+>>           }
+>>         }
+>>       }
+>>       var fileChangeHandler = (evt) => {
+>>         var images = evt.target.files
+>>         var formElm = evt.target.closest("form")
+>>         var picturesElm = formElm.querySelector(".pictures")
+>>         var templateElm = picturesElm.querySelector(".template")
+>>         revokeImageBlobUrl(picturesElm)
+>>         picturesElm.innerHTML = ''
+>>         picturesElm.appendChild(templateElm)
+>>         for (var i = 0; i < images.length; i++) {
+>>           var image = images[i]
+>>           var newPicContainerElm = templateElm.cloneNode(true)
+>>           var newImgElm = newPicContainerElm.querySelector("img")
+>>           if (!image.type.startsWith("image")) {
+>>             continue
+>>           }
+>>           var imageUrl = URL.createObjectURL(image)
+>>           newImgElm.setAttribute("src", imageUrl)
+>>           newPicContainerElm.classList.remove("template")
+>>           picturesElm.appendChild(newPicContainerElm)
+>>         }
+>>       }
+>>       document.querySelector("#<%= form_id %>")
+>>         .addEventListener("click", clickHandler, false)
+>>       document.querySelector("#<%= form_id %> input[type='file']")
+>>         .addEventListener("change", fileChangeHandler, false)
+>>     </script>
+> ## Working on the Backend
+>> #### in app/controllers/post_controller.rb after :thread_id, add
+>>     :pictures => [],
+>> #### create a file app/services/post/picture_attacher.rb and add
+>>     class Post::PictureAttacher < ApplicationService
+>>       attr_reader :post, :blob_arg
+>>       private :post, :blob_arg
+>>       def initialize(post, blob_arg)
+>>         @post = post
+>>         @blob_arg = blob_arg
+>>       end
+>>       def call
+>>         if blob_arg.is_a?(ActionDispatch::Http::UploadedFile)
+>>         handle_from_file_upload
+>>         end
+>>       end
+>>       private
+>>         def handle_from_file_upload
+>>         picture = post.pictures.build
+>>         picture.file.attach(blob_arg)    
+>>         picture.save!
+>>         end
+>>     end
+>> #### in app/services/post/creator.rb before def create_a_status_update add
+>>     def pictures
+>>       @pictures ||= params.fetch(:pictures, [])
+>>       end        
+>>       def attach_pictures!
+>>       pictures.each do |uploaded_picture|
+>>         Post::PictureAttacher.call(post, uploaded_picture)
+>>       end
+>>       end
+>> #### in app/services/post/creator.rb before post.persisted? add
+>>     if post.persisted?
+>>       attach_pictures!
+>>     end
+> ## Showing the Pictures
+>> #### in app/views/timelines/_line.html.erb after <% show_replies = local_assigns.fetch(:show_replies, false) %\> add
+>>     <% pictures = post.pictures.with_attached_file %>
+>> #### in app/views/timelines/_line.html.erb before <div class="line flex" data-post-path="<%= post_path(post) %\>"\> add
+>>     <div class="picture-modals">
+>>       <% pictures.each do |picture| %>
+>>         <%= render "layouts/inside_modal",
+>>           title: "",
+>>           modal_class: "picture_modal_#{picture.id}" do %>
+>>           <img src="<%= rails_blob_path(picture.file) %>" >
+>>         <% end %>
+>>       <% end %>
+>>     </div>
+>> #### in app/views/timelines/_line.html.erb before <div class="controls"\> add
+>>     <div class="pictures">
+>>       <% pictures.each do |picture| %>
+>>         <a href="#">
+>>         <div class="picture js-modal-open"
+>>           data-modal-class="picture_modal_<%= picture.id %>">
+>>           <img src="<%= rails_blob_path(picture.file) %>">
+>>         </div>
+>>         </a>
+>>       <% end %>
+>>     </div>
+>> #### in app/javascript/css/member/timeline.css add
+>>     .body-member
+>>     .timeline .picture-modals .modal-container{
+>>       @apply max-w-full;
+>>     }
+>>     .body-member
+>>     .timeline .picture-modals .modal-body{
+>>       @apply text-center;
+>>     }
+>>     .body-member
+>>     .timeline .picture-modals img{
+>>       @apply inline-block;
+>>     }
+>>     .body-member
+>>     .timeline .line .pictures {
+>>       @apply mt-2;
+>>     }
+>>     .body-member
+>>     .timeline .line .picture {
+>>       @apply inline-block;
+>>     }
+>>     .body-member
+>>     .timeline .line .picture img {
+>>       @apply object-cover mr-2;
+>>       height: 100px;
+>>       width: 100px;
+>>     }
