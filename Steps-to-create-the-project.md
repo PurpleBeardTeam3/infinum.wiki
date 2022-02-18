@@ -1791,7 +1791,7 @@
 >>       <div class="poster js-sight-poster hidden"></div>
 >>     <% end %>
 > ## Adding Post Switcher
->> #### in app/views/posts/_form.html.erb after <div class="options"> add
+>> #### in app/views/posts/_form.html.erb after <div class="options"\> add
 >>     <div class="switch option js-status-poster-switch active">
 >>       <%= evil_icon "ei-comment"%>
 >>     </div>
@@ -1800,7 +1800,7 @@
 >>         <%= evil_icon "ei-location" %>
 >>       </div>
 >>     <% end %>
->> #### in app/views/posts/_form.html.erb change var clickHandler = (evt) => { ... } with
+>> #### in app/views/posts/_form.html.erb change var clickHandler = (evt) =\> { ... } with
 >>     var clickHandler = (evt) => {
 >>       var formElm = evt.target.closest("form")
 >>       var textareaElm = formElm.querySelector("textarea")
@@ -2321,7 +2321,7 @@
 >>         <p>{{ place.name | truncate(40) }}</p>
 >>       </div>
 >>     </div>
->> #### in app/javascript/components/SightPoster/PlaceList.vue inside <script> ... </script> change all
+>> #### in app/javascript/components/SightPoster/PlaceList.vue inside <script\> ... </script\> change all
 >>     import Vue from "vue"
 >>     import { mapState } from "vuex"
 >>     const Component = Vue.extend({
@@ -2376,7 +2376,7 @@
 >>       end
 >>       post.persisted?
 >>     end
->> #### in app/javascript/components/SightPoster/index.vue after <div id="sight"> add
+>> #### in app/javascript/components/SightPoster/index.vue after <div id="sight"\> add
 >>     <input type="hidden" name="post[sight_place_id" :value="selectedPlace.id">
 >> #### in app/javascript/components/SightPoster/index.vue in export default {...} after components: { ... }, add
 >>     computed:{
@@ -2433,7 +2433,7 @@
 >>     def on_settings?
 >>       controller_path.start_with? "settings"
 >>     end
->> #### in app/views/layouts/members/_navbar.html.erb inside <div class="text-sm flex-grow"> ... </div> add
+>> #### in app/views/layouts/members/_navbar.html.erb inside <div class="text-sm flex-grow"\> ... </div\> add
 >>     <%= link_to settings_user_path, 
 >>       class: "linked-icon #{"active" if on_settings?}" do %>
 >>       <%= evil_icon "ei-gear" %>
@@ -2807,7 +2807,7 @@
 >>         end
 >>       end
 >>     end
->> #### in app/views/bonds/_bonding_buttons.rb inside <% if can? :follow, user %> ... <% end %> change link_to "#" with
+>> #### in app/views/bonds/_bonding_buttons.rb inside <% if can? :follow, user %\> ... <% end %\> change link_to "#" with
 >>     link_to follow_bond_path(user)
 >> #### in config/routes.rb inside authenticate :user do ... end add
 >>     resources :bonds, param: :username do
@@ -2847,7 +2847,7 @@
 >>         bond.destroy!
 >>       end
 >>     end
->> #### in app/views/bonds/_bonding_buttons.rb inside <% if can? :unfollow, user %> ... <% end %> change link_to "#" with
+>> #### in app/views/bonds/_bonding_buttons.rb inside <% if can? :unfollow, user %\> ... <% end %\> change link_to "#" with
 >>     link_to unfollow_bond_path(user)
 > ## Accepting and Rejecting Requests
 >> #### in config/routes.rb inside resources :bonds, param: :username do \n member do \n ... \n end \n end  add
@@ -3008,7 +3008,7 @@
 >>       Bond::Rejector.call(visited_user, current_user)
 >>       redirect_to timeline_path(current_user)
 >>     end
->> #### in app/views/bonds/followers.html.erb after <%= render "timelines/profile_header", user: visited_user %> add
+>> #### in app/views/bonds/followers.html.erb after <%= render "timelines/profile_header", user: visited_user %\> add
 >>     <% if can? :see_follower_requests, visited_user %>
 >>       <%= render "bonds/users_list",
 >>         users: visited_user.inward_bonds.requesting
