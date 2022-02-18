@@ -763,3 +763,673 @@
 >>     <h1>Reset your password</h1>
 >> #### in app/views/devise/mailer/reset_password_instructions.html.erb after @token add
 >>     , class: "button"
+# 04 Building the Timeline
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Timelines index show --no-test-framework --no-assets
+> #### in config/routes.rb change get 'timelines/index' \n get 'timelines/show' with
+>     authenticate :user do
+>      resources :timelines,
+>      only: [:index, :show],
+>     end
+> ## Preparing the Layout
+>> #### create a file app/views/layouts/_header.html.erb and add
+>>     <head>
+>>       <% if content_for?(:page_title) %>
+>>         <title>infinumNetwork - <%= yield :page_title %></title>
+>>       <% else %>
+>>         <title>infinumNetwork</title>
+>>       <% end %>
+>>       <%= csrf_meta_tags %>
+>>       <%= csp_meta_tag %>
+>>       <%= stylesheet_link_tag 'application', media: 'all' %>
+>>       <%= javascript_pack_tag 'application' %>
+>>       <meta name="viewport" content="width=device-width, initial-scale=1.0">
+>>       <meta http-equiv="X-UA-Compatible" content="ie=edge">
+>>       <%= evil_icons_sprite %>
+>>     </head>
+>> #### in app/views/layouts/application.html.erb and app/views/layouts/session.html.erb replace <head>...</head> with
+>>       <%= render "layouts/header" %>
+>> #### create a file app/views/layouts/member/_navbar.html.erb and add
+>>     <nav class="topnav">
+>>       <div class="flex item-center flex-shrink-0">
+>>         <%= link_to timelines_path do %>
+>>           <h1>infinumnetwork</h1>
+>>         <% end %>
+>>       </div>
+>>       <div class="block flex-grow flex items-center w-auto">
+>>         <div class="text-sm flex-grow">
+>>           <%= link_to timelines_path, 
+>>             class: "linked-icon #{"active" if on_bunch?}" do %>
+>>             <%= evil_icon "ei-timeline" %>
+>>           <% end %>
+>>           <%= link_to timeline_path(current_user),
+>>             class: "linked-icon #{"active" if on_self?}" do %>
+>>             <%= evil_icon "ei-user" %>
+>>           <% end %>
+>>         </div>
+>>         <div>
+>>           <%= link_to destroy_user_session_path,
+>>             class: "linked-icon sign-out",
+>>             method: :delete do %>
+>>             <%= evil_icon "ei-external-link" %>
+>>           <% end %>
+>>         </div>
+>>       </div>
+>>     </nav>
+>> #### in app/models/user.rb before def login add
+>>     def to_param
+>>       username
+>>     end
+>> #### in config/routes.rb after only: [:index, :show], add
+>>      param: :username
+>> #### in app/helpers/timelines_helper.rb add
+>>     def on_timeline?
+>>       controller_path == "timelines"    
+>>     end
+>>     def on_bunch?
+>>       on_timeline? && action_name == "index"
+>>     end
+>>     def on_self?
+>>       on_timeline? && action_name == "show" && params[:username] == current_user.username
+>>     end
+>> #### in app/views/layouts/_header.html.erb add
+>>     <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+>>       <symbol id="ei-timeline-icon" viewBox="0 0 50 50">
+>>       <path d="M42 20h-2v-5c0-.6-.4-1-1-1H11c-.6
+>>       0-1 .4-1 1v5H8v-5c0-1.7 1.3-3 3-3h28c1.7
+>>       0 3 1.3 3 3v5z"/>
+>>       <path d="M37 40H13c-1.7 0-3-1.3-3-3V20h2v17c0
+>>       .6.4 1 1 1h24c.6 0 1-.4 1-1V20h2v17c0
+>>       1.7-1.3 3-3 3z"/>
+>>       <path d="M8 18h34v2H8z"/>
+>>       </symbol>
+>>     </svg>
+>> #### in app/javascript/css/tailwind.js change inside extend: { } with
+>>     colors: {
+>>       main: {
+>>       default: "#60b0e2",
+>>       "200": "#6cc1ff",
+>>       "500": "#41a1dd",
+>>       "800": "#04609a",
+>>       },
+>>       dark: {
+>>       "400": "#8a8a8a",
+>>       "600": "#343538",
+>>       "700": "#2a2b2d",
+>>       "800": "#18191a",
+>>       }
+>>     },
+>>     spacing: {
+>>       '14': '3.5rem',
+>>       '72': '18rem',
+>>       '84': '21rem',
+>>       '96': '24rem',
+>>       '168': '42rem',
+>>       '192': '48rem',
+>>         }
+>> #### create a file app/javascript/css/member/nav.css and add
+>>     .body-member
+>>     nav.topnav{
+>>       @apply flex flex-wrap items-center justify-between;
+>>       @apply pl-6 pr-6 pt-1 pb-1;
+>>       @apply bg-dark-700;
+>>     }
+>>     .body-member
+>>     nav.topnav h1{
+>>       @apply font-semibold text-2xl text-dark-400;
+>>       @apply mr-6;
+>>     }
+>>     .body-member
+>>     a.linked-icon{
+>>       @apply inline-block mt-0 mr-3 text-main-200;
+>>     }
+>>     .body-member
+>>     a.linked-icon:hover, a.linked-icon.active{
+>>       @apply text-teal-200;
+>>     }
+>>     .body-member
+>>     a.linked-icon.active .icon{
+>>       @apply border-teal-200 !important;
+>>       border-bottom: 1px solid;
+>>     }
+>>     .body-member
+>>     a.linked-icon .icon,
+>>     .body-member
+>>     nav.topnav h1{
+>>       @apply border-dark-700 !important;
+>>       border-bottom: 1px solid;
+>>     }
+>>     .body-member
+>>     a.linked-icon .icon{
+>>       width: 40px;
+>>       height: 40px;
+>>     }
+>>     .body-member
+>>     a.linked-icon.sign-out{
+>>       @apply mr-0;
+>>     }
+>> #### create a file app/views/layouts/member.html.erb and add
+>>     <!DOCTYPE html>
+>>     <html>
+>>         <%= render "layouts/header" %>
+>>     <body class="body-member dark">
+>>       <main class="container sm:w-full sm:max-w-full">
+>>         <div class="m-auto w-full md:w-192">
+>>           <%= render "layouts/member/navbar" %>
+>>           <%= render "layouts/alert" %>
+>>           <div class="container p-6 md:pr-0 md:pl-0">
+>>            <div class="m-auto w-full md:w-168">
+>>              <%= yield %>
+>>            </div>
+>>           </div>
+>>         </div>
+>>       </main>
+>>     </body>
+>>     </html>
+>> #### create a file app/javascript/css/member.css and add
+>>     @import "member/nav";
+>>     .body-member{
+>>         @apply bg-gray-100 font-sans;
+>>     }
+>>     .body-member
+>>     .container{
+>>         @apply mx-auto;
+>>     }
+>>     .body-member.dark{
+>>         @apply bg-dark-800;
+>>         @apply text-gray-100;
+>>     }
+>> #### in app/javascript/css/application.css add
+>>     @import "member";
+>> #### in app/controllers/application_controller.rb change def layout_by_resource...end with
+>>     def member_controller?
+>>       return false if controller_path ==" home"
+>>       true
+>>     end
+>>     def layout_by_resource
+>>       case
+>>       when devise_controller? then "session" 
+>>       when member_controller? then "member"  
+>>       else "application"
+>>       end
+>>     end
+> ## Working on the mass timeline
+>> #### in app/controllers/timelines_controller.rb change def index ... end with
+>>     def index
+>>       @posts = Post.not_reply.where(user_id:[
+>>       current_user.id,
+>>       *current_user.followings.pluck(:id)
+>>       ]).includes(postable: [:place]).order("created_at DESC")
+>>     end
+>> #### in app/models/post.rb add
+>>     scope :not_reply, -> { where(thread_id: nil)}
+>> #### create a file app/views/timelines/_line.html.erb and add
+>>     <% user = post.user %>
+>>     <% postable = post.postable %>
+>>     <div class="line flex" data-post-path="<%= post_path(post) %>">
+>>       <div class="profile-container">
+>>         <%= image_tag user.profile_picture_url %>
+>>       </div>
+>>     
+>>       <div class="content">
+>>         <div class="identifier">
+>>           <%= link_to timeline_path(user) do %>
+>>           <span class="name"><%= user.name %></span>
+>>           <span class="username">@<%= user.username %></span>
+>>           <% end %>
+>>         </div>
+>>         <% if postable.is_a?(Status) %>
+>>           <%= simple_format post.postable.text %>
+>>         <% elsif postable.is_a?(Sight) %>
+>>           <div class="flex items-center">
+>>            <%= evil_icon "ei-location" %>
+>>            <p>
+>>              <%= humanized_activity_type(postable) %>
+>>              <%= postable.place.name %>
+>>            </p>
+>>           </div>
+>>         <% end %>
+>>       </div>
+>>     </div>     
+>>     <% if post.replies.any? %>
+>>       <div class="replies">
+>>         <% post.replies.each do |reply| %>
+>>           <%= render "timelines/line", post: reply %>
+>>         <% end %>
+>>       </div>
+>>     <% end %>
+>> #### in app/models/post.rb before has_many :pictures add
+>>     has_many :replies, class_name: "Post", foreign_key: "thread_id"
+>> #### create a file app/views/timelines/_all.html.erb and add
+>>     <div class="timeline">
+>>       <% @posts.each do |post| %>
+>>         <div class="line-group">
+>>           <%= render "timelines/line", post: post %>
+>>         </div>
+>>       <% end %>
+>>     </div>
+>> #### in app/helpers/timelines_helper.rb add
+>>     def humanized_activity_type(sight)
+>>       case sight.activity_type
+>>       when Sight::CHECKIN then "checked in at"
+>>       when Sight::CHECKOUT then "checked out from"
+>>       end
+>>     end
+>> #### in app/models/user.rb before def to_param add
+>>     def name
+>>       if last_name
+>>       "#{first_name} #{last_name}"
+>>       else
+>>       first_name
+>>       end
+>>     end
+>>     def profile_picture_url
+>>       @profile_pciture_url ||= begin
+>>       hash = Digest::MD5.hexdigest(email)
+>>       "https://www.gravatar.com/avatar/#{hash}?d=wavatar"
+>>       end
+>>     end
+>> #### in app/views/timelines/index.html.erb change all
+>>     <%= render "timelines/all" %>
+>> #### create a file app/javascript/css/member/timeline.css and add
+>>     .body-member
+>>     .timeline {
+>>       @apply mt-2;
+>>     }
+>>     .body-member
+>>     .timeline .line-group{
+>>       @apply mb-2;
+>>       @apply rounded overflow-hidden;
+>>     }
+>>     .body-member
+>>     .timeline .line{
+>>       @apply p-3;
+>>       @apply bg-dark-700;
+>>     }
+>>     .body-member
+>>     .timeline .line .profile-container{
+>>       @apply w-14;
+>>     }
+>>     .body-member
+>>     .timeline .line .profile-container img {
+>>       @apply float-right;
+>>       @apply rounded-full;
+>>       height: 44px;
+>>       width: 44px;
+>>     }
+>>     .body-member
+>>     .timeline .line .content {
+>>       @apply w-full;
+>>       @apply pr-3 pl-3;
+>>     }
+>>     .body-member
+>>     .timeline .line .identifier{
+>>       @apply flex items-center w-full;
+>>     }
+>>     .body-member
+>>     .timeline .line .identifier a {
+>>       @apply text-gray-100;
+>>     }
+>>     .body-member
+>>     .timeline .line .identifier a:hover .name{
+>>       @apply underline;
+>>     }
+>>     .body-member
+>>     .timeline .line .username {
+>>       @apply text-xs;
+>>       @apply ml-2;
+>>       @apply text-gray-500;
+>>       @apply no-underline;
+>>     }
+>>     .body-member
+>>     .timeline .line .name {
+>>       @apply font-bold;
+>>       @apply text-sm;
+>>     }
+>>     .body-member
+>>     .timeline .line .name:hover {
+>>       @apply underline;
+>>     }
+>> #### in app/javascript/css/member.css add
+>>     @import "member/timeline";
+>> #### in app/views/layouts/member.html.erb change <%= render "layouts/member/navbar" %> with
+>>     <% if current_user %>
+>>       <%= render "layouts/member/navbar" %>
+>>     <% end %>
+> ## Use the Decorator Pattern
+>> #### in Gemfile add
+>>     gem 'active_decorator', '~> 1.3', '>= 1.3.4'
+>> #### 
+>>     docker-compose exec web_infinumnetwork bundle 
+>> #### 
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g decorator User
+>> #### move name and profile_picture_url from app/models/user.rb to app/decorators/user_decorator.rb
+>> #### in app/helpers/timeline_helper.rb delete def humanized_activity_type(sight) ... end
+>> #### create a file app/decorators/sight_decorator.rb and add
+>>     module SightDecorator
+>>       def humanized_activity_type
+>>         case activity_type
+>>         when Sight::CHECKIN then "checked in at"
+>>         when Sight::CHECKOUT then "checked out from"
+>>         end
+>>       end
+>>     end
+>> #### in app/views/timelines/_line.html.erb change <%= humanized_activity_type(postable) %> with
+>>     <%= postable.humanized_activity_type %>
+> ## Building the User’s Timeline
+>> #### in app/views/timelines/show.html.erb change all
+>>     <%= render "timelines/all" %>
+>> #### in app/controllers/timelines_controller.rb in def show ... end add
+>>     @posts = Post.written_by(params[:username])
+>>       .not_reply
+>>       .order("created_at DESC")
+>> #### in app/models/post.rb add
+>>     scope :written_by, -> (username) {
+>>       poster = User.find_by_username(username)
+>>       where(user: poster)
+>>     }
+> ## Say Something
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Posts create --no-test-framework --no-assets
+>> #### in config/routes.rb delete get 'posts/create'
+>> #### in config/routes.rb after param: :username, (inline with resources :timelines) add
+>>     resources :posts, only: [:create, :show]
+>> #### delete app/views/posts/create.html.erb
+>> #### create a file app/views/posts/_form.html.erb and add
+>>     <% form_id = "poster-#{SecureRandom.hex(3)}" %>
+>>     <div class="poster flex p-3">
+>>       <%= form_for Post.new, html: { id: form_id } do |f| %>
+>>         <%= f.hidden_field :postable_type, value: "Status" %>
+>>         <%= f.text_area :status_text,
+>>           required: true,
+>>           placeholder: "What's happening?" %>
+>>         <%= f.submit "Say", class: "submit-btn" %>
+>>       <% end %>
+>>     </div>
+>>     <script type="text/javascript">
+>>       var clickHandler = (evt) => {
+>>         var formElm = evt.target.closest("form")
+>>         var textareaElm = formElm.querySelector("textarea")
+>>         textareaElm.focus()
+>>       }
+>>       document.querySelector("#<%= form_id %>").addEventListener("click", clickHandler, false)
+>>     </script>
+>> #### in app/views/timelines/index.html.erb in the begining add
+>>     <%= render "posts/form" %>
+>> #### in app/models/post.rb add
+>>     attr_accessor :status_text
+>> #### create a file app/javascript/css/member/poster.css and add
+>>     .body-member
+>>     .poster {
+>>       @apply bg-dark-700;
+>>     }
+>>     .body-member
+>>     .poster form {
+>>       @apply w-full;
+>>     }
+>>     .body-member.dark
+>>     .poster form textarea {
+>>       @apply bg-dark-700 w-full;
+>>       @apply resize-none;
+>>       @apply outline-none;
+>>     }
+>>     .body-member
+>>     .poster .submit-btn {
+>>       @apply rounded-full p-2 w-full float-right; 
+>>       @apply bg-indigo-800 text-white shadow;
+>>       color: #828d9f;
+>>       cursor: pointer;
+>>     }
+>>     @screen md{
+>>       .body-member
+>>       .poster .submit-btn {
+>>           @apply w-16;
+>>       }
+>>     }
+>>     .body-member
+>>     .poster .submit-btn:hover {
+>>       @apply bg-indigo-700 text-white;
+>>     }
+>>     .body-member
+>>     .poster form:focus-within > .submit-btn,
+>>     .body-member
+>>     .poster form:active >.submit-btn{
+>>       @apply bg-indigo-700 text-white;
+>>     }
+>> #### in app/javascript/css/member.css add
+>>     @import "member/poster";
+> ## Doing the Backend Work
+>> #### in app/controllers/post_controller.rb in def create add
+>>     is_posted = Post::Creator.call(
+>>       current_user,
+>>       permitted_params
+>>       )
+>>       unless is_posted
+>>       flash[:alert] = "Something went wrong"
+>>       end
+>>       redirect_back fallback_location: timelines_path
+>> #### in app/controllers/post_controller.rb at the end add
+>>     private
+>>       def permitted_params
+>>         params.require(:post).permit(
+>>         :postable_type,
+>>         :status_text,
+>>         )
+>>       end
+>> #### create a file app/services/application_service.rb and add
+>>     class ApplicationService
+>>       def self.call(*args)
+>>         new(*args).call
+>>       end
+>>     end
+>> #### create a file app/services/post/creator.rb and add
+>>     class Post::Creator < ApplicationService
+>>       attr_accessor :creator, :params, :post
+>>       private :creator, :params, :post
+>>       def initialize(creator, params)
+>>         @creator = creator
+>>         @params = params
+>>         @post = Post.new
+>>       end
+>>       def call
+>>         case postable_type
+>>         when "Status" then create_a_status_update
+>>         else false
+>>         end
+>>       rescue
+>>         false
+>>       end
+>>       private
+>>       def postable_type
+>>         @postable_type ||= params.fetch(:postable_type)
+>>       end
+>>       def status_text
+>>         @status_text ||= params.fetch(:status_text)
+>>       end
+>>       def create_a_status_update
+>>         status = Status.new(text: status_text)
+>>         post.postable = status
+>>         post.user = creator
+>>         post.thread = thread
+>>         post.save
+>>         post.persisted?
+>>       end
+>>     end
+> ## Posting a Comment
+>> #### create a file app/views/layouts/_inside_modal.html.erb and add
+>>     <div class="modal opacity-0 pointer-events-none" data-modal-class="<%= modal_class %>">
+>>       <div class="modal-overlay js-modal-overlay"></div>
+>>       <div class="modal-container">
+>>         <div class="js-modal-close close-top-left">
+>>           <%= evil_icon "ei-close" %>
+>>           <span class="text-sm">(Esc)</span>
+>>         </div>
+>>         <div class="modal-content">
+>>           <div class="title-bar">
+>>            <p class="title"><%= title %></p>
+>>            <div class="js-modal-close cursor-pointer z-50">
+>>                <%= evil_icon "ei-close" %>
+>>            </div>
+>>           </div>
+>>           <div class="modal-body">
+>>            <%= yield %>
+>>           </div>
+>>         </div>
+>>       </div>
+>>     </div>
+>> #### create a file app/javascript/css/modal.css and add
+>>     body.modal-active {
+>>       @apply overflow-x-hidden;
+>>       @apply overflow-y-visible !important;
+>>     }
+>>     .modal {
+>>       @apply fixed w-full h-full top-0 left-0;
+>>       @apply flex items-center justify-center;
+>>       @apply z-10;
+>>     }
+>>     .modal
+>>     .modal-overlay {
+>>       @apply w-full h-full;
+>>       @apply absolute bg-gray-900 opacity-50;
+>>     }
+>>     .modal
+>>     .modal-container {
+>>       @apply w-11/12 max-w-lg mx-auto overflow-y-auto;
+>>       @apply bg-dark-700 rounded shadow-lg z-50;
+>>       border: 1px solid #212121;
+>>     }
+>>     .modal
+>>     .modal-container .close-top-left {
+>>       @apply absolute top-0 right-0;
+>>       @apply flex flex-col items-center;
+>>       @apply text-white text-sm;
+>>       @apply cursor-pointer mt-4 mr-4 z-50;
+>>     }
+>>     .modal
+>>     .modal-container .modal-content {
+>>       @apply py-4 px-6;
+>>       @apply text-left;
+>>     }
+>>     .modal
+>>     .modal-container .title-bar {
+>>       @apply flex justify-between items-center;
+>>       @apply pb-3;
+>>     }
+>>     .modal
+>>     .modal-container .title-bar .title {
+>>       @apply text-2xl font-bold;
+>>     }
+>> #### in app/javascript/css/application.css add
+>>     @import "modal";
+>> #### create a file app/javascript/packs/modal.js and add
+>>     window.toggleModal = (modalClass) => {
+>>       const modalIdentifier = `[data-modal-class=${modalClass}]`
+>>       const body = document.querySelector("body")
+>>       const modal = document.querySelector(modalIdentifier)
+>>       modal.classList.toggle("opacity-0")
+>>       modal.classList.toggle("pointer-events-none")
+>>       body.classList.toggle("modal-active")
+>>     }
+>>     window.closeAllModal = () => {
+>>       document.body.classList.remove("modal-active")
+>>       document.querySelectorAll(".modal").forEach((modal) => {
+>>         if (!modal.classList.contains("opacity-0")) {
+>>           modal.classList.add("opacity-0")
+>>           modal.classList.add("pointer-events-none")
+>>         }
+>>       })
+>>     }
+>>     document.addEventListener("DOMContentLoaded", () => {
+>>       document.addEventListener("click", (e) => {
+>>         if (e.target) {
+>>           var classes = e.target.classList
+>>           const modalElm = e.target.closest("[data-modal-class]")
+>>           if (!modalElm) { return }
+>>           const modalClass = modalElm.getAttribute("data-modal-class")
+>>           if (classes.contains("js-modal-overlay")) {
+>>            e.preventDefault()
+>>            window.toggleModal(modalClass)
+>>           } else if (e.target.parentElement) {
+>>            var parentClasses = e.target.parentElement.classList
+>>            if (parentClasses.contains("js-modal-close")) {
+>>              e.preventDefault()
+>>              window.toggleModal(modalClass)
+>>            } else if (parentClasses.contains("js-modal-open")) {
+>>              e.preventDefault()
+>>              window.closeAllModal()
+>>              window.toggleModal(modalClass)
+>>            }
+>>           }
+>>         }
+>>       })
+>>       document.addEventListener("keydown", (evt) => {
+>>         evt = evt || window.event
+>>         var key = evt.key || evt.keyCode
+>>         if (key === "Escape" || key === "Esc" || key === 27) {
+>>           window.closeAllModal()
+>>         }
+>>       })
+>>     })
+>> #### in app/javascript/packs/application.js add
+>>     import './modal'
+>> #### in app/views/posts/_form.html.erb after <% form_id = "poster-#{SecureRandom.hex(3)}" %\> add
+>>     <% thread = local_assigns[:thread] %>
+>> #### in app/views/posts/_form.html.erb after <%= f.hidden_field :postable_type, value: "Status" %\> add
+>>     <%= f.hidden_field :thread_id, value: thread&.id %>
+>> #### in app/controllers/post_controller.rb after :status_text, add
+>>     :thread_id,
+>> #### in app/services/post/creator.rb before def create_a_status_update add
+>>     def thread
+>>       @thread ||= begin
+>>       thread_id = params[:thread_id].presence
+>>       Post.find(thread_id) if thread_id
+>>       end
+>>     end
+>> #### in app/views/timelines/_line.html.erb after <% postable = post.postable %\> add
+>>     <% show_replies = local_assigns.fetch(:show_replies, false) %>
+>>     <%= render "layouts/inside_modal",
+>>       title: "Send a reply",
+>>       modal_class: "comment_modal_#{post.id}" do %>
+>>       <%= render "posts/form", thread: post %>
+>>     <% end %>
+>> #### in app/views/timelines/_line.html.erb after <% if postable.is_a?(Status) %\> ... elseif ...end add
+>>     <div class="controls">
+>>       <%= link_to "#" do %>
+>>         <div class="control js-modal-open" data-modal-class="comment_modal_<%= post.id %>">
+>>         <%= evil_icon "ei-comment" %>
+>>         <% if post.replies.any? %>
+>>           <span>&nbsp;<%= post.replies.count %></span>
+>>         <% end %>
+>>         </div>
+>>       <% end %>
+>>     </div>
+>> #### in app/javascript/css/member/timeline.css add
+>>     .body-member
+>>     .timeline .line .controls {
+>>       @apply mt-2;
+>>       @apply flex items-center justify-between flex-wrap;
+>>     }
+>>     .body-member
+>>     .timeline .line .control {
+>>       @apply flex items-center flex-shrink-0;
+>>       color: #a0aec0;
+>>     }
+>>     .body-member
+>>     .timeline .line .controls .icon {
+>>       @apply rounded-full;
+>>     }
+>>     .body-member
+>>     .timeline .line .controls .icon:hover {
+>>       @apply bg-teal-100;
+>>       @apply text-dark-800;
+>>       transition: all 0.25s ease;
+>>     }
+>>     .body-member
+>>     .timeline .line .controls .icon:focus-within {
+>>       @apply bg-teal-100;
+>>       @apply text-dark-800;
+>>     }
+>>     .body-member
+>>     .timeline .line .controls a:hover {
+>>       @apply text-teal-200;
+>>     }
+>> #### in app/views/posts/_form.html.erb change <div class="poster flex p-3"> with
+>>     <div class="poster flex <%= "p-3" unless thread %>">
