@@ -2422,3 +2422,608 @@
 >>           - .env/development/web_infinumnetwork
 >>         environment: 
 >>           - DELAYED_JOB_HOST=0.0.0.0
+# 07. Friendship
+> ## The Settings Page
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Settings::Users show update --no-assets --no-test-framework
+>> #### in config/routes.rb change get 'users/show' \n get 'users/update' with
+>>     resource :user, only: [:show, :update]
+>> #### rename app/helpers/timeline_helper.rb to app/helpers/page_type_helper.rb and change module TimelinesHelper with
+>>     module PageTypeHelper
+>> #### in app/helpers/page_type_helper.rb add
+>>     def on_settings?
+>>       controller_path.start_with? "settings"
+>>     end
+>> #### in app/views/layouts/members/_navbar.html.erb inside <div class="text-sm flex-grow"> ... </div> add
+>>     <%= link_to settings_user_path, 
+>>       class: "linked-icon #{"active" if on_settings?}" do %>
+>>       <%= evil_icon "ei-gear" %>
+>>     <% end %>
+>> #### in app/views/settings/users/show.html.erb change all
+>>     <div class="settings">
+>>       <div class="setting-form">
+>>         <%= form_with model: current_user,
+>>         url: settings_user_path,
+>>         method: :patch do |f| %>
+>>         <div class="field">
+>>           <%= f.label :username %>
+>>           <%= f.text_field :username %>
+>>         </div>
+>>         <div class="field">
+>>           <%= f.label :first_name %>
+>>           <%= f.text_field :first_name %>
+>>         </div>
+>>         <div class="field">
+>>           <%= f.label :last_name %>
+>>           <%= f.text_field :last_name %>
+>>         </div>
+>>         <div class="field">
+>>           <%= f.label :is_public, "Public account?" %>
+>>           <div class="checkbox-unit">
+>>            <%= f.check_box :is_public %>
+>>            <span class="help-text">
+>>              Allow everyone, including those who don't follow me,
+>>              to discover my updates.
+>>            </span>
+>>           </div>
+>>         </div>
+>>         <div>
+>>           <%= f.submit "Update", class: "submit-btn" %>
+>>         </div>
+>>         <% end %>
+>>       </div>
+>>     </div>
+>> #### create a file app/javascript/css/member/settings.css and add
+>>     .settings {
+>>       @apply p-3;
+>>       @apply bg-dark-700;
+>>     }
+>>     .settings
+>>     .setting-form .field{
+>>       @apply p-2 pt-0 rounded;
+>>       @apply bg-dark-700 text-dark-600;
+>>       @apply border-b border-solid border-dark-700;
+>>       @apply mb-1;
+>>     }
+>>     .settings
+>>     .setting-form label{
+>>       @apply w-full inline-block;
+>>       @apply text-sm;
+>>       color: #5c5c5c;
+>>     }
+>>     .settings
+>>     .setting-form .field input[type="text"]{
+>>       @apply bg-dark-700;
+>>       @apply w-full outline-none;
+>>       color: #a0aec0;
+>>     }
+>>     .settings
+>>     .setting-form .field:focus-within,
+>>     .settings
+>>     .setting-form .field:focus-within input[type="text"]{
+>>       @apply bg-dark-600;
+>>     }
+>>     .settings
+>>     .setting-form .field:focus-within{
+>>       @apply border-b border-solid border-teal-200;
+>>     }
+>>     .settings
+>>     .setting-form .field:focus-within label{
+>>       color: #a0aec0;
+>>     }
+>>     .settings
+>>     .setting-form .help-text{
+>>       @apply text-sm;
+>>       color: #a0aec0;
+>>     }
+>>     .settings
+>>     .setting-form .field .checkbox-unit {
+>>       @apply flex flex-wrap items-center;
+>>     }
+>>     .settings
+>>     .setting-form .field .checkbox-unit .help-text{
+>>       @apply pl-1;
+>>     }
+>>     .settings .submit-btn {
+>>       @apply rounded-full p-2 w-full;
+>>       @apply bg-indigo-800 text-white shadow;
+>>       @apply mt-4 mb-2;
+>>       color: #828d9f;
+>>       cursor: pointer;
+>>     }
+>>     .settings 
+>>     .submit-btn:hover {
+>>       @apply bg-indigo-700 text-white;
+>>     }
+>> #### in app/javascript/css/member.css add
+>>     @import "member/settings";
+>> #### in app/controllers/settings/users_controller.rb change def update ... end with
+>>     current_user.assign_attributes permitted_params
+>>     changes = current_user.changes
+>>     if changes.any?
+>>       if current_user.save
+>>         flash[:notice] = "Profile's settings updated"
+>>       else 
+>>         flash[:alert] = "Unablet to update the profile settings"
+>>       end
+>>     end
+>>     redirect_to settings_user_path
+>> #### in app/controllers/settings/users_controller.rb add
+>>     private
+>>       def permitted_params
+>>         params.require(:user).permit(
+>>           :username,
+>>           :first_name,
+>>           :last_name,
+>>           :is_public,
+>>         )
+>>       end
+> ## Respect Privacy Through Authorization
+>> #### in Gemfile add
+>>     gem 'bali', '~> 6.0', '>= 6.0.1'
+>> #### 
+>>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g rules user
+>> #### in app/rules/user_rules.rb add
+>>     can :see_timeline do |user, current_user|
+>>       user.is_public? ||
+>>         user == current_user ||
+>>         user.followers.include?(current_user)
+>>     end
+>> #### in app/views/timelines/show.html.erb change all
+>>     <% if can? current_user, :see_timeline, @visited_user %>
+>>         <%= render "timelines/all" %>
+>>     <% else %>
+>>         <p style="text-align: center">These posts are protected</p>
+>>     <% end %>
+>> #### in app/controllers/timelines_controller.rb change inside def show ... end with
+>>     @visited_user = User.find_by_username!(params[:username])
+>>       @posts = @visited_user
+>>         .posts
+>>         .not_reply
+>>         .order("created_at DESC")
+>> #### in app/models/user.rb in the beginning add
+>>     extract_roles_from :role
+>> #### in app/models/user.rb after def login ... end add
+>>     def role
+>>       username == "alex" ? :admin : :member
+>>     end
+>> #### in app/rules/user_rules.rb add
+>>     role :admin do
+>>       can :see_timeline
+>>     end
+> ## Follow requests Front End
+>> #### create a file app/views/timelines/_profile_header.html.erb and add
+>>     <div class="profile-header">
+>>       <div class="card">
+>>         <div class="picture-container">
+>>           <%= image_tag user.profile_picture_url %>
+>>         </div>
+>>         <div class="content">
+>>           <p class="username">@<%= user.username %></p>
+>>           <p class="name"><%= user.name %></p>
+>>         </div>
+>>         <%= render "bonds/bonding_buttons", user: user %>
+>>       </div>
+>>       <div class="stats">
+>>         <%= render "timelines/profile_stat", 
+>>         count: user.posts.count,
+>>         counter: "posts",
+>>         is_active: true %>
+>>         <%= render "timelines/profile_stat",
+>>         count: user.followers.count,
+>>         counter: "followers" %>
+>>         <%= render "timelines/profile_stat",
+>>         count: user.followings.count,
+>>         counter: "following" %>
+>>       </div>
+>>     </div>
+>> #### create a file app/views/timelines/_profile_stat.html.erb and add
+>>     <% is_active = local_assigns.fetch(:is_active, false) %>
+>>     <%= link_to "#", class: "stat #{"active" if is_active}" do %>
+>>       <p class="count"><%= count %></p>
+>>       <p class="counter"><%= counter %></p>
+>>     <% end %>
+>> #### create a file app/views/bonds/_bonding_buttons.html.erb and add
+>>     <div class="bonding-buttons">
+>>       <% if can? :follow, user %>
+>>         <%= link_to "#", method: :post do %>
+>>           <%= evil_icon "ei-plus", class: "green" %>
+>>         <% end %>
+>>       <% end %>
+>>       <% if can? :unfollow, user %>
+>>         <%= link_to "#", method: :post do %>
+>>           <%= evil_icon "ei-minus", class: "red" %>
+>>         <% end %>
+>>       <% end %>
+>>     </div>
+>> #### in app/rules/user_rules.rb add
+>>     can :follow do |user, current_user|
+>>       user != current_user &&
+>>         !user.followers.include?(current_user) &&
+>>         !user.inward_bonds.where(
+>>           user: current_user,
+>>           state: Bond::REQUESTING
+>>         ).exists?
+>>     end
+>>     can :unfollow do |user, current_user|
+>>       user != current_user &&
+>>         current_user.bonds.where(
+>>           friend: user,
+>>           state: [Bond::REQUESTING, Bond::FOLLOWING]
+>>         ).exists?
+>>     end
+>> #### in app/views/timelines/show.html.erb in the beginning add
+>>     <%= render "timelines/profile_header", user: @visited_user %>
+>>     <% if on_self? %>
+>>       <%= render "posts/form" %>
+>>     <% end %>
+>> #### in app/javascript/css/tailwind.js  after dark: { \n "400": "#8a8a8a", add
+>>     "500": "#4f4f4f",
+>> #### in app/javascript/css/member.css add
+>>     @import "member/profile_header";
+>>     @import "member/bonding_buttons";
+>> #### create a file app/javascript/css/member/profile_header.css and add
+>>     .body-member
+>>     .profile-header {
+>>       @apply mb-8;
+>>     }
+>>     .body-member
+>>     .profile-header .card {
+>>       @apply flex; 
+>>     }
+>>     .body-member
+>>     .profile-header .picture-container img {
+>>       @apply rounded-full;
+>>       height: 64px;
+>>       width: 64px;
+>>     }
+>>     .body-member
+>>     .profile-header .content {
+>>       @apply ml-4 flex-grow;
+>>     }
+>>     .body-member
+>>     .profile-header .content .username,
+>>     .body-member
+>>     .profile-header .content .name {
+>>       @apply leading-none;
+>>     }
+>>     .body-member
+>>     .profile-header .content .username {
+>>       @apply text-4xl;
+>>     }
+>>     .body-member
+>>     .profile-header .content .name {
+>>       @apply pt-2;
+>>     }
+>>     .body-member
+>>     .profile-header .stats {
+>>       @apply flex flex-wrap;
+>>       @apply mt-4;
+>>     }
+>>     .body-member
+>>     .profile-header .stats .stat {
+>>       @apply w-1/3;
+>>       @apply pt-3 pb-3;
+>>       @apply border-dark-600 border-b border-b-4 border-solid;
+>>       @apply bg-dark-600;
+>>     }
+>>     .body-member
+>>     .profile-header .stats .stat:hover {
+>>       @apply bg-dark-500 border-dark-500;
+>>     }
+>>     .body-member
+>>     .profile-header .stats p {
+>>       @apply leading-none text-center;
+>>     }
+>>     .body-member
+>>     .profile-header .stats p.count {
+>>       @apply text-gray-300 font-extrabold;
+>>     }
+>>     .body-member
+>>     .profile-header .stats p.counter {
+>>       @apply text-gray-400;
+>>     }
+>>     .body-member
+>>     .profile-header .stats .stat.active {
+>>       @apply bg-dark-700 border-teal-200;
+>>     }
+>>     .body-member
+>>     .profile-header .stats .stat.active:hover {
+>>       @apply bg-dark-500;
+>>     }
+>> #### create a file app/javascript/css/member/bonding_buttons.css and add
+>>     .body-member
+>>     .bonding-buttons {
+>>       @apply self-center;
+>>     }
+>>     .body-member
+>>     .bonding-buttons, 
+>>     .body-member
+>>     .bonding-buttons .icon {
+>>       height: 42px;
+>>       width: 42px;
+>>     }
+>>     .body-member
+>>     .bonding-buttons .icon {
+>>       @apply rounded-full;
+>>       color: #98a6b7;
+>>     }
+>>     .body-member
+>>     .bonding-buttons .green.icon:hover {
+>>       @apply text-teal-200;
+>>       @apply bg-teal-800;
+>>     }
+>>     .body-member
+>>     .bonding-buttons .red.icon:hover {
+>>       @apply text-red-200;
+>>       @apply bg-red-800;
+>>     }
+> ## Processing Follow Requests
+>> #### in app/helpers/application_helper.rb add
+>>     def visited_user
+>>       @visited_user ||= begin
+>>         username = params.fetch(:username)
+>>         User.find_by_username!(username)
+>>       end
+>>     end
+>> #### 
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Bonds --no-helper --no-assets --no-test-framework
+>> #### in app/controllers/bonds_controller.rb add
+>>     def follow
+>>       unless can? :follow, visited_user
+>>         return redirect_to timeline_path(visited_user)
+>>       end
+>>       bond = Bond::Follower.call(
+>>         current_user,
+>>         visited_user,
+>>       )
+>>       if bond.requesting?
+>>         flash[:notice] = "A follow request has been sent to " +
+>>           "@#{visited_user.username} and is pending their approval."
+>>       end
+>>       redirect_to timeline_path(visited_user)
+>>     end
+>> #### create a file app/services/ bond/follower.rb and add
+>>     class Bond::Follower < ApplicationService
+>>       attr_reader :requester, :target_user
+>>       private :requester, :target_user
+>>       def initialize(requester, target_user)
+>>         @requester = requester
+>>         @target_user = target_user
+>>       end
+>>       def call
+>>         bond = requester.bonds.build(
+>>           friend: target_user,
+>>           state: bond_state
+>>         )
+>>         bond.save!
+>>         bond
+>>       end
+>>       private
+>>       def bond_state
+>>         case target_user.is_public?
+>>         when true then Bond::FOLLOWING
+>>         when false then Bond::REQUESTING     
+>>         end
+>>       end
+>>     end
+>> #### in app/views/bonds/_bonding_buttons.rb inside <% if can? :follow, user %> ... <% end %> change link_to "#" with
+>>     link_to follow_bond_path(user)
+>> #### in config/routes.rb inside authenticate :user do ... end add
+>>     resources :bonds, param: :username do
+>>       member do
+>>         post :follow
+>>       end
+>>     end
+>> #### in config/routes.rb move namespace :settings do .. end and namespace :api do ... end inside authenticate :user do ... end
+> ## Unfollowing
+>> #### in config/routes.rb inside resources :bonds, param: :username do \n member do \n ... \n end \n end  add
+>>     post :unfollow
+>> #### in app/controllers/bonds_controller.rb add
+>>     def unfollow
+>>       unless can? :unfollow, visited_user
+>>         return redirect_to timeline_path(visited_user)
+>>       end
+>>       bond = Bond::Unfollower.call(
+>>         current_user,
+>>         visited_user,
+>>       )
+>>       redirect_to timeline_path(visited_user)
+>>     end
+>> #### create a file app/services/bond/unfollower.rb and add
+>>     class Bond::Unfollower < ApplicationService
+>>       attr_reader :requester, :target_user
+>>       private :requester, :target_user
+>>     
+>>       def initialize(requester, target_user)
+>>         @requester = requester
+>>         @target_user = target_user
+>>       end
+>>     
+>>       def call
+>>         bond = requester.bonds.where(friend: target_user).first
+>>         return unless bond
+>>     
+>>         bond.destroy!
+>>       end
+>>     end
+>> #### in app/views/bonds/_bonding_buttons.rb inside <% if can? :unfollow, user %> ... <% end %> change link_to "#" with
+>>     link_to unfollow_bond_path(user)
+> ## Accepting and Rejecting Requests
+>> #### in config/routes.rb inside resources :bonds, param: :username do \n member do \n ... \n end \n end  add
+>>     get :followers
+>>     get :following
+>> #### create a file app/views/bond/followers.html.erb and add
+>>     <%= render "timelines/profile_header", user: visited_user %>
+>>     <%= render "bonds/users_list", users: @bonded_users %>
+>> #### create a file app/views/bond/following.html.erb and add
+>>     <%= render "timelines/profile_header", user: visited_user %>
+>>     <%= render "bonds/users_list", 
+>>       users: @bonded_users do |each_user| %>
+>>       <%= render "bonds/bonding_buttons", user: each_user %>
+>>     <% end %>
+>> #### create a file app/views/bond/_users_list.html.erb and add
+>>     <div class="users-list">
+>>       <% users.each do |user| %>
+>>         <div class="user">
+>>           <%= link_to timeline_path(user), class: "profile-link" do %>
+>>            <div class="picture-container">
+>>              <%= image_tag user.profile_picture_url %>
+>>            </div>
+>>            <div class="content">
+>>              <div class="identity">
+>>                <p class="name"><%= user.name %></p>
+>>                <p class="username">@<%= user.username %></p>
+>>              </div>
+>>            </div>
+>>           <% end %>
+>>           <%= yield user %>
+>>         </div>
+>>       <% end %>
+>>     </div>
+>> #### in app/controllers/bonds_controller.rb add
+>>     def followers
+>>       @bonded_users = visited_user.followers
+>>     end
+>>     def following
+>>       @bonded_users = visited_user.followings
+>>     end
+>> #### create a file app/javascript/css/member/users_list.css and add
+>>     .body-member
+>>     .users-list .user {
+>>       @apply flex;
+>>     }
+>>     .body-member
+>>     .users-list .user {
+>>       @apply flex;
+>>       @apply bg-dark-700;
+>>       @apply mb-2 pt-2 pb-2 pr-4 pl-4;
+>>     }
+>>     .body-member
+>>     .users-list .user:hover {
+>>       @apply bg-dark-600;
+>>       @apply transition duration-100 ease-in;
+>>     }
+>>     .body-member
+>>     .users-list .user a.profile-link {
+>>       @apply flex flex-grow;
+>>     }
+>>     .body-member
+>>     .users-list .picture-container,
+>>     .body-member
+>>     .users-list .content {
+>>       @apply self-center;
+>>     }
+>>     .body-member
+>>     .users-list .picture-container img {
+>>       @apply rounded-full;
+>>       height: 32px;
+>>       width: 32px;
+>>     }
+>>     .body-member
+>>     .users-list .content {
+>>       @apply ml-4 flex-grow;
+>>     }
+>>     .body-member
+>>     .users-list .content .username,
+>>     .body-member
+>>     .users-list .content .name {
+>>       @apply leading-5;
+>>     }
+>>     .body-member
+>>     .users-list .content .username {
+>>       @apply text-white;
+>>     }
+>>     .body-member
+>>     .users-list .content .name {
+>>       @apply text-gray-400;
+>>     }
+>> #### in app/javascript/css/member.css add
+>>     @import "member/users_list";
+>> #### in app/views/timelines/_profile_header.html.erb change is_active: true with
+>>     is_active: on_timeline?,
+>>     link_to: timeline_path(user)
+>> #### in app/views/timelines/_profile_header.html.erb after counter: "followers" add
+>>     ,
+>>     is_active: on_follower_list?,
+>>     link_to: followers_bond_path(user)
+>> #### in app/views/timelines/_profile_header.html.erb after counter: "following" add
+>>     , 
+>>     is_active: on_following_list?,
+>>     link_to: following_bond_path(user)
+>> #### in app/views/timelines/_profile_stat.html.erb change "#" with
+>>     link_to
+>> #### in app/helpers/page_type_helper.rb add
+>>     def on_following_list?
+>>       controller_path == "bonds" &&
+>>         action_name == "following"
+>>     end
+>>     def on_follower_list?
+>>       controller_path == "bonds" &&
+>>         action_name == "followers"
+>>     end
+>> #### in app/rules/user_rule.rb inside role :admin do ... end add
+>>     can :see_follower_requests
+>> #### in app/rules/user_rule.rb add
+>>     can :see_follower_requests do |user, current_user|
+>>       user == current_user &&
+>>         user.inward_bonds.where(state: Bond::REQUESTING).any?
+>>     end
+>> #### in config/routes.rb inside resources :bonds, param: :username do \n member do \n ... \n end \n end  add
+>>     post :accept
+>>     post :reject
+>> #### create a file app/services/bond/acceptor.rb and add
+>>     class Bond::Acceptor < ApplicationService
+>>       attr_reader :requester, :target_user
+>>       private :requester, :target_user
+>>       def initialize(requester, target_user)
+>>         @requester = requester
+>>         @target_user = target_user
+>>       end
+>>       def call
+>>         bond = requester.bonds.where(friend: target_user).first
+>>         bond.state = Bond::FOLLOWING
+>>         bond.save!
+>>       end
+>>     end
+>> #### create a file app/services/bond/rejector.rb and add
+>>     class Bond::Rejector < ApplicationService
+>>       attr_reader :requester, :target_user
+>>       private :requester, :target_user
+>>       def initialize(requester, target_user)
+>>         @requester = requester
+>>         @target_user = target_user
+>>       end
+>>       def call
+>>         requester.bonds.where(friend: target_user).destroy_all
+>>       end
+>>     end
+>> #### in app/controllers/bonds_controller.rb add
+>>     def accept
+>>       Bond::Acceptor.call(visited_user, current_user)
+>>       redirect_to timeline_path(current_user)
+>>     end
+>>     
+>>     def reject
+>>       Bond::Rejector.call(visited_user, current_user)
+>>       redirect_to timeline_path(current_user)
+>>     end
+>> #### in app/views/bonds/followers.html.erb after <%= render "timelines/profile_header", user: visited_user %> add
+>>     <% if can? :see_follower_requests, visited_user %>
+>>       <%= render "bonds/users_list",
+>>         users: visited_user.inward_bonds.requesting
+>>         .map(&:user) do |user| %>
+>>         <%= link_to accept_bond_path(user), method: :post do %>
+>>           <div class="bonding-buttons">
+>>            <%= evil_icon "ei-check", class: "green" %>
+>>           </div>
+>>         <% end %>
+>>         <%= link_to reject_bond_path(user), method: :post do %>
+>>           <div class="bonding-buttons">
+>>            <%= evil_icon "ei-close-o", class: "red" %>
+>>           </div>
+>>         <% end %>
+>>       <% end %>
+>>     <% end %>
+>> #### in app/views/timelines/_profile_header.html.erb change count: user.followers.count, with
+>>     "#{"*" if can? :see_follower_requests, user}",
