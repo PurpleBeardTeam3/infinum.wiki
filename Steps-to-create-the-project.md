@@ -1431,7 +1431,7 @@
 >>     .timeline .line .controls a:hover {
 >>       @apply text-teal-200;
 >>     }
->> #### in app/views/posts/_form.html.erb change <div class="poster flex p-3"> with
+>> #### in app/views/posts/_form.html.erb change <div class="poster flex p-3"\> with
 >>     <div class="poster flex <%= "p-3" unless thread %>">
 # 05. Pictures
 > ## Setup Active Storage
@@ -1441,7 +1441,7 @@
 >> #### in app/models/picture.rb add
 >>     has_one_attached :file
 > ## Posting the Pictures
->> #### in app/views/posts/_form.html.erb replace <%= f.submit "Say", class: "submit-btn" %> with
+>> #### in app/views/posts/_form.html.erb replace <%= f.submit "Say", class: "submit-btn" %\> with
 >>     <div class="pictures">
 >>       <div class="picture-cont template">
 >>         <img class="picture">
@@ -1701,3 +1701,724 @@
 >>       height: 100px;
 >>       width: 100px;
 >>     }
+# 06. Places and Queues
+> ## Add Vue.js and google maps credentials
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails webpacker:install:vue
+>> ####
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bash
+>> ####
+>>     EDITOR="nano" bin/rails credentials:edit
+>> ####
+>>     google:
+>>         credentials:
+>>           map: AIzaSyB1xDZ
+> ## Adding index.vue
+>> #### create a file app/javascript/components/SightPoster/index.vue and add
+>>     <template>
+>>       <div id="sight">
+>>         <PlaceFinder/>
+>>         <div class="block sm:hidden">
+>>           <PlaceList/>
+>>           <div class="spaced">&nbsp;</div>
+>>           <Map/>
+>>         </div>
+>>         <div class="hidden sm:flex">
+>>           <div class="w-2/3">
+>>            <Map/>
+>>           </div>
+>>           <div class="w-1/3">
+>>            <PlaceList/>
+>>           </div>
+>>         </div>
+>>       </div>
+>>     </template>
+>>     <script>
+>>     import Map from "./Map"
+>>     import PlaceFinder from "./PlaceFinder"
+>>     import PlaceList from "./PlaceList"
+>>     export default {
+>>       components: {
+>>         Map,
+>>         PlaceFinder,
+>>         PlaceList
+>>       },
+>>     }
+>>     </script>
+>>     <style scoped>
+>>       .spaced {
+>>         @apply mt-1 mb-1;
+>>         font-size: 0;
+>>       }
+>>     </style>
+>> #### create a file app/javascript/packs/vue_application.js and add
+>>     import Vue from 'vue'
+>>     import SightPoster from '../components/SightPoster'
+>>     import { truncate } from "../lib/filters"
+>>     Vue.filter("truncate", truncate)
+>>     function renderSight() {
+>>       const sightPoster = new Vue({
+>>         render: h => h(SightPoster)
+>>       }).$mount()
+>>       document.querySelector(".js-sight-poster")
+>>         .appendChild(sightPoster.$el)
+>>     }
+>>     document.addEventListener('turbolinks:load', () => {
+>>       if (document.querySelector(".js-sight-poster")) {
+>>         renderSight()
+>>       }
+>>     })
+>> #### create a file app/javascript/lib/filters.js and add
+>>     export function truncate(text, length) {
+>>       const clamp = "..."
+>>       if (text.length <= length) {
+>>         return text
+>>       } else {
+>>         let subString = text.substr(0, length-1)
+>>         let lastSpaceIdx = subString.lastIndexOf(' ')
+>>         subString = subString.substr(0, lastSpaceIdx)
+>>         return subString + clamp
+>>       }
+>>     }
+>> #### in app/views/layouts/_header.html.erb after <%= javascript_pack_tag 'application' %> add
+>>     <%= javascript_pack_tag 'vue_application' %>
+>> #### in app/views/posts/_form.html.erb change <%= f.text_area ... "What's happening?" %> with
+>>     <div class="poster js-status-poster">
+>>       <%= f.text_area :status_text,
+>>         required: true,
+>>         placeholder: "What's happening?" %>
+>>     </div>
+>>     <% unless thread %>
+>>       <div class="poster js-sight-poster hidden"></div>
+>>     <% end %>
+> ## Adding Post Switcher
+>> #### in app/views/posts/_form.html.erb after <div class="options"> add
+>>     <div class="switch option js-status-poster-switch active">
+>>       <%= evil_icon "ei-comment"%>
+>>     </div>
+>>     <% unless thread %>
+>>       <div class="switch option js-sight-poster-switch">
+>>         <%= evil_icon "ei-location" %>
+>>       </div>
+>>     <% end %>
+>> #### in app/views/posts/_form.html.erb change var clickHandler = (evt) => { ... } with
+>>     var clickHandler = (evt) => {
+>>       var formElm = evt.target.closest("form")
+>>       var textareaElm = formElm.querySelector("textarea")
+>>       if (evt.target && evt.target.classList.contains("icon")) {
+>>       var parentElm = evt.target.parentElement
+>>       var parentClasses = parentElm.classList
+>>       if (parentClasses.contains("js-pictures-uploader")) {
+>>         var fileElm = parentElm.querySelector("input[type='file']")
+>>         fileElm.click()
+>>       } else if (parentClasses.contains("js-sight-poster-switch")) {
+>>         switchActivePoster(formElm, "Sight")
+>>         var submiBtnElm = formElm.querySelector("[type='submit']")
+>>         submiBtnElm.value = "Check in"
+>>         submiBtnElm.style.width = "7rem"
+>>         textareaElm.removeAttribute("required")
+>>       } else if (parentClasses.contains("js-status-poster-switch")) {
+>>         switchActivePoster(formElm, "Status")
+>>         var submiBtnElm = formElm.querySelector("[type='submit']")
+>>         submiBtnElm.value = "Say"
+>>         submiBtnElm.removeAttribute("style")
+>>         textareaElm.setAttribute("required", "required")
+>>       }
+>>       return
+>>       } else if (evt.target) {
+>>         var parentElm = evt.target.parentElement
+>>         var parentClasses = parentElm.classList
+>>         if (parentClasses.contains("js-pictures-uploader")) {
+>>             return
+>>         }
+>>         if (parentElm.closest(".sight-poster")) {
+>>             return
+>>         }
+>>       }
+>>       textareaElm.focus()
+>>     }
+>> #### in app/javascript/css/member/poster.css change .body-member \n .poster .controls .options .option { \n @apply text-sm; \n } with
+>>     .body-member
+>>     .poster .controls .options .option {
+>>       @apply text-sm mr-1;
+>>     }
+>> #### in app/javascript/css/member/poster.css add
+>>     .body-member
+>>     .poster .controls .options .active .icon {
+>>       @apply bg-teal-200 text-dark-800;
+>>     }
+> ## Adding PlaceFinder.vue
+>> #### create a file app/javascript/components/SightPoster/PlaceFinder.vue and add
+>>     <template>
+>>       <div class="sight-place-finder">
+>>         <input type="text" placeholder="Find place...">
+>>       </div>
+>>     </template>
+>>     <script>
+>>       import Vue from "vue"
+>>       const Component = Vue.extend({
+>>       })
+>>       export default Component
+>>     </script>
+>>     <style scoped>
+>>       input {
+>>         @apply bg-dark-700 text-xl;
+>>         @apply mb-2;
+>>         width: 100%;
+>>       }
+>>     </style>
+> ## Adding Map.vue
+>> #### create a file app/javascript/components/SightPoster/Map.vue and add
+>>     <template>
+>>       <div class="sight-map">
+>>         <div id="map" ref="map"></div>
+>>       </div>
+>>     </template>
+>>     <script>
+>>     import Vue from "vue"
+>>     const Component = Vue.extend({
+>>       data(){
+>>         return {
+>>           map: null,
+>>           coordinates: {
+>>            lat: 35.6804,
+>>            lng: 139.7690,
+>>           },
+>>         }
+>>       },
+>>       methods: {
+>>         redraw() {
+>>           const coordinates = this.coordinates
+>>           if (!window.google) {
+>>            setTimeout(function() {
+>>              this.redraw()
+>>            }.bind(this), 1000)
+>>            return
+>>           }
+>>           if (coordinates.lat && coordinates.lng) {
+>>            this.map = new window.google.maps.Map(
+>>              this.$refs["map"], {
+>>                center: this.coordinates,
+>>                zoom: 18,
+>>                disableDefaultUI: true,
+>>                zoomControl: true,
+>>              }
+>>            )
+>>            new window.google.maps.Marker({
+>>              position: this.coordinates,
+>>              map: this.map
+>>            })
+>>           }
+>>         }
+>>       },
+>>       mounted() {
+>>         if (navigator.geolocation) {
+>>           navigator.geolocation.getCurrentPosition((pos) => {
+>>            const coords = pos.coords
+>>            this.coordinates.lat = coords.latitude
+>>            this.coordinates.lng = coords.longitude
+>>            this.redraw()
+>>           })    
+>>         }
+>>       },
+>>     })
+>>     export default Component
+>>     </script>
+>>     
+>>     <style scoped>
+>>       #map {
+>>         height: 150px;
+>>       }
+>>       @screen sm {
+>>         #map {
+>>           height: 300px;
+>>         }
+>>       }
+>>     </style>
+>> #### in app/views/layouts/_header.html.erb before <%= stylesheet_link_tag 'application', media: 'all' %\> add
+>>     <script async defer src="<%= google_map_api_url %>"></script>
+>> #### in app.helpers/application_helper.rb add
+>>     def google_map_api_url
+>>       credentials = Rails.application.credentials
+>>       key = credentials.dig(:google, :credentials, :map)
+>>       "https://maps.googleapis.com/maps/api/js?key=" + key
+>>     end
+> ## Adding PlaceList.vue
+>> #### create a file app/javascript/components/SightPoster/PlaceList.vue and add
+>>     <template>
+>>       <div class="places">
+>>         <div v-for="place in places"
+>>         class="place"
+>>         :key="place.id">
+>>           <p>{{ place.name | truncate(40) }}</p>
+>>         </div>
+>>       </div>
+>>     </template>
+>>     <script>
+>>     import Vue from "vue"
+>>     const Component = Vue.extend({
+>>       data(){
+>>         return {
+>>           places: [
+>>            {
+>>              id: "1",
+>>              locale: "en",
+>>              name: "Restaurant 1 Very Very Very" +
+>>                "Very Very Ultimately Very " +
+>>                "Very Long Name",
+>>              place_type: "restaurant",
+>>              coordinates: {lng: 1, lat: 1}
+>>            },
+>>            {
+>>              id: "2",
+>>              locale: "en",
+>>              name: "Restaurant 2",
+>>              place_type: "restaurant",
+>>              coordinates: {lng: 1, lat: 1}
+>>            }
+>>           ]
+>>         }
+>>       }
+>>     })
+>>     export default Component
+>>     </script>
+>>     <style scoped>
+>>       .places {
+>>         @apply overflow-x-hidden overflow-y-scroll;
+>>         height: 8em;
+>>         min-height: 8em;
+>>         max-height: 8em;
+>>       }
+>>       .place {
+>>         @apply p-2 overflow-hidden;
+>>         @apply cursor-pointer;
+>>         min-height: 4em;
+>>         height: 4em;
+>>       }
+>>       .place:hover {
+>>         @apply bg-dark-600;
+>>         @apply transition duration-100 ease-in;
+>>       }
+>>       @screen sm {
+>>         .places {
+>>           height: 300px;
+>>           min-height: 300px;
+>>           max-height: 300px;
+>>         }
+>>         .place {
+>>           @apply ml-2;
+>>         }
+>>       }
+>>     </style>
+> ## Centralizing States via the Vuex Store
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/yarn add vuex@^3.1.3
+>> #### create a file app/javascript/store/index.js and add
+>>     import Vue from "vue"
+>>     import Vuex from "vuex"
+>>     import actions from "./actions"
+>>     import mutations from "./mutations"
+>>     Vue.use(Vuex)
+>>     const isDev = process.env.NODE_ENV !== "production"
+>>     const store = new Vuex.Store({
+>>       state: {
+>>         error: null,
+>>       },
+>>       // the only way too change the state
+>>       mutations,
+>>       // perform async actions
+>>       actions,
+>>       // value derived from the state
+>>       getters: {
+>>           hasError: state => state.error ? true : false
+>>       },
+>>       // raise an error if a state is unlawfully mutated
+>>       strict: isDev
+>>     })
+>>     store.commit("RESET")
+>>     export default store
+>> #### create a file app/javascript/store/mutations.js and add
+>>     const mutations = {
+>>       SET_ERROR(state, error){
+>>         state.error = error
+>>       },
+>>       RESET(state){
+>>         state.error = null
+>>       }
+>>     }
+>>     export default mutations
+>> #### create a file app/javascript/store/actions.js and add
+>>     function handleError(commit, error) {
+>>       const message = error.message || error.info.error_description
+>>       commit('setError', message)
+>>     }
+>>     const actions = {  
+>>     }
+>>     export default actions
+>> #### in app/javascript/packs/vue_application.js after import Vue from 'vue' add
+>>     import store from "../store"
+>> #### in app/javascript/packs/vue_application.js after const sightPoster = new Vue({ add
+>>     store,
+> ## Place Finder and Crawler
+>> #### create a file app/services/place/finder.rb and add
+>>     class Place::Finder < ApplicationService
+>>       attr_reader :keyword, :lat, :lng
+>>       private :keyword, :lat, :lng
+>>       DISTANCE_RADIUS_IN_METRES = 200_000
+>>       def initialize(keyword, lat:, lng:)
+>>         @keyword = keyword
+>>         @lat = lat
+>>         @lng = lng
+>>       end
+>>       def call
+>>         result = sort_by_distance(search_keyword_within_radius)
+>>         if result.empty?
+>>           result = sort_by_distance(search_by_keyword)
+>>         end
+>>         result
+>>       end
+>>       private
+>>       def base_point
+>>         point = "POINT(#{lng} #{lat})"
+>>         @base_point ||= "ST_GeographyFromText('#{point}')"
+>>       end
+>>       def search_by_keyword
+>>         Place.where("name ILIKE ?", "%#{keyword}%")
+>>       end
+>>       def search_keyword_within_radius
+>>         search_by_keyword
+>>           .where("ST_DWITHIN(#{base_point}, coordinate,
+>>            #{DISTANCE_RADIUS_IN_METRES}, true)")
+>>       end
+>>       def sort_by_distance(relation)
+>>         relation.order(Arel.sql("ST_DISTANCE(#{base_point}, coordinate)"))
+>>       end
+>>     end
+>> #### Reset db
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:drop db:create db:migrate
+>> #### in Gemfile add
+>>     gem 'faraday', '~> 1.3'
+>> #### 
+>>     docker-compose exec web_infinumnetwork bundle
+>> #### create a file app/services/place/crawler.rb and add
+>>     class Place::Crawler < ApplicationService
+>>       attr_reader :keyword, :lat, :lng
+>>       private :keyword, :lat, :lng
+>>       API_KEY = Rails.application.credentials.dig(
+>>           :google, :credentials, :map)
+>>       ENDPOINT = "https://maps.googleapis.com".freeze
+>>       def initialize(keyword, lat:, lng:)
+>>         @keyword = keyword
+>>         @lat = lat
+>>         @lng = lng
+>>       end
+>>       def call
+>>         crawled_places.each do |place_data|
+>>           coordinates = place_data["geometry"]["location"]
+>>           lat, lng = coordinates["lat"], coordinates["lng"]
+>>           next if exists?("en", lng, lat)
+>>           Place.create(
+>>            name: place_data["name"],
+>>            coordinate: geo.point(lng, lat),
+>>            locale: "en",
+>>            place_type: place_type(place_data["types"])
+>>           )
+>>         end
+>>       rescue Faraday::ConnectionFailed => e
+>>         puts e.message
+>>       end
+>>       private
+>>       def connection
+>>         @connection ||= Faraday.new(
+>>           ENDPOINT,
+>>           request: {
+>>            timeout: 7.seconds
+>>           }
+>>         )
+>>       end
+>>       def crawled_places
+>>         @crawled_places ||= begin
+>>           response = connection.get do |req|
+>>            req.url "/maps/api/place/textsearch/json"
+>>            req.params["query"] = keyword
+>>            req.params["radius"] = 2000
+>>            req.params["language"] = "en"
+>>            req.params["location"] = "#{lat},#{lng}"
+>>            req.params["key"] = API_KEY
+>>           end
+>>           response = JSON.parse(response.body)
+>>           response["results"]
+>>         end
+>>       end
+>>       def place_type(google_types)
+>>         types = Place::PLACE_TYPES.dup
+>>         intersect = google_types & types
+>>         intersect.first || "other"
+>>       end
+>>       def geo
+>>         @geo ||= RGeo::Geographic::Factory.new(
+>>           "Spherical",
+>>           has_z_coordinate: true,
+>>           srid: 4326,
+>>         )
+>>       end
+>>       def exists?(locale, lng, lat)
+>>         point = geo.point(lng, lat)
+>>         place = Place.where(
+>>           coordinate: point,
+>>           locale: "en",
+>>         ).exists?
+>>       end
+>>     end
+> ## Place controller API
+>> #### in Gemfile add
+>>     gem 'active_model_serializers', '~> 0.10.12'
+>> #### 
+>>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Api::V1::PlacesController --no-assets
+>> #### in app/controllers/api/v1/places_controller.rb add
+>>     def index
+>>       keyword = params.fetch(:keyword)
+>>       lat = params.fetch(:lat)
+>>       lng = params.fetch(:lng)
+>>       Place::Crawler.call(keyword, lat: lat, lng: lng)
+>>       render json: Place::Finder.call(keyword, lat: lat, lng: lng)
+>>     end
+>> #### 
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g serializer Place
+>> #### in app/serializers/place_serialize.rb change all
+>>     attributes :id,
+>>       :locale,
+>>       :name,
+>>       :place_type,
+>>       :coordinates
+>>     def coordinates
+>>       coordinate = object.coordinate
+>>       {
+>>         lng: coordinate.longitude,
+>>         lat: coordinate.latitude,
+>>       }
+>>     end
+>> #### in config/routes.rb add
+>>     namespace :api do
+>>       namespace :v1 do
+>>         resources :places, only: [:index]
+>>       end
+>>     end
+> ## Wiring Things Up
+>> #### in app/javascript/store/mutation.js before RESET(state){ add
+>>     SET_COORDINATES(state, [lng, lat]){
+>>       state.coordinates.lng = lng
+>>       state.coordinates.lat = lat
+>>     },
+>>     SET_SIGHT_KEYWORD(state, kw){
+>>       state.sight.keyword = kw
+>>     },
+>>     SET_SIGHT_PLACES(state, places){
+>>       state.sight.places = places
+>>     },
+>>     SET_SIGHT_SELECTED_PLACE(state, place){
+>>       state.sight.selectedPlace = place
+>>     },
+>> #### in app/javascript/store/mutation.js after state.error = null add
+>>     state.coordinates = {
+>>       lat: null,
+>>       lng: null,
+>>     }
+>>     state.sight = {
+>>       keyword: "",
+>>       places: [],
+>>       selectedPlace: null,
+>>     }
+>> #### in app/javascript/components/SightPoster/PlaceFinder.vue after <input type="text" add
+>>     v-model="keyword"
+>> #### in app/javascript/components/SightPoster/PlaceFinder.vue inside const Component = Vue.extend({ ... }) add
+>>     computed: {
+>>       keyword: {
+>>         get() {
+>>           return this.$store.state.sight.keyword
+>>         },
+>>         set(value){
+>>           this.$store.commit(
+>>             "SET_SIGHT_KEYWORD",
+>>             value,
+>>           )
+>>         }
+>>       }
+>>     },
+>> #### in app/javascript/store/index.js after state: { \n error: null, add
+>>     coordinates: null,
+>>     sight: null,
+>> #### in app/javascript/store/index.js change store.commit("RESET") with
+>>     function resetStore() {
+>>       store.commit("RESET")
+>>       if (navigator.geolocation) {
+>>         navigator.geolocation.getCurrentPosition((pos) => {
+>>           store.commit("SET_COORDINATES",
+>>           [pos.coords.longitude, pos.coords.latitude])
+>>         })
+>>       }
+>>     }
+>>     resetStore()
+>> #### in app/javascript/components/SightPoster/Map.vue change mounted() { ... }, with
+>>     mounted() {
+>>       this.unsubscribe = this.$store.subscribe((mutation, state) => {
+>>         if (mutation.type === "SET_COORDINATES") {
+>>           this.coordinates.lat = this.$store.state.coordinates.lat
+>>           this.coordinates.lng = this.$store.state.coordinates.lng
+>>           this.redraw()
+>>         } else if (mutation.type == "SET_SIGHT_SELECTED_PLACE") {
+>>           const selectedPlace = this.$store.state.sight.selectedPlace
+>>           const placeCoords = selectedPlace.coordinates
+>>           this.coordinates.lat = placeCoords.lat
+>>           this.coordinates.lng = placeCoords.lng
+>>           this.redraw()
+>>         }
+>>       })
+>>       this.redraw()
+>>     },
+>>     beforeDestroy(){
+>>       this.unsubscribe()
+>>     },
+>> #### 
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/yarn add lodash@4.17.15
+>> #### in app/javascript/components/SightPoster/PlaceFinder.vue after v-model="keyword" add
+>>     v-on:keyup="findPlace"
+>> #### in app/javascript/components/SightPoster/PlaceFinder.vue after import Vue from "vue" add
+>>     import debounce from "lodash/debounce"
+>> #### in app/javascript/components/SightPoster/PlaceFinder.vue after computed: { ... }, add
+>>     methods: {
+>>       findPlace: debounce(function() {
+>>         this.$store.dispatch("findPlace")
+>>       },300)
+>>     }
+>> #### in app/javascript/store/actions.js inside const actions = { } add
+>>     async findPlace({ commit, state }) {
+>>       try {
+>>         const url = new URL("/api/v1/places", window.location.origin)
+>>         url.searchParams.append("keyword", state.sight.keyword)
+>>         url.searchParams.append("lat", state.coordinates.lat)
+>>         url.searchParams.append("lng", state.coordinates.lng)
+>>         const performSearch = async (isRetried) => {
+>>           let response = await fetch(url)
+>>           let data = await response.json()
+>>           if (data.length === 0 && !isRetried) {
+>>            setTimeout(() => { performSearch(true) }, 5000)
+>>           } else {
+>>            commit("SET_SIGHT_PLACES", data)
+>>           }
+>>         }
+>>         await performSearch(false)
+>>       } catch (error) {
+>>         handleError(commit, error)
+>>       }
+>>     }
+>> #### in app/javascript/components/SightPoster/PlaceList.vue inside <template\>...</template\> change all
+>>     <div class="places">
+>>       <div v-for="place in sight.places"
+>>       class="place"
+>>       @click="setPlace(place)"
+>>       :class="isSelected(place)"
+>>       :key="place.id">
+>>         <p>{{ place.name | truncate(40) }}</p>
+>>       </div>
+>>     </div>
+>> #### in app/javascript/components/SightPoster/PlaceList.vue inside <script> ... </script> change all
+>>     import Vue from "vue"
+>>     import { mapState } from "vuex"
+>>     const Component = Vue.extend({
+>>       computed: {
+>>         ...mapState(["sight"]),
+>>       },
+>>       methods: {
+>>         setPlace(place) {
+>>           this.$store.commit("SET_SIGHT_SELECTED_PLACE",
+>>           place)
+>>         },
+>>         isSelected(place) {
+>>           const placeId = place.id
+>>           const selectedPlace = this.sight.selectedPlace
+>>           if ( selectedPlace && selectedPlace.id === placeId ) {
+>>               return "selected"
+>>           }
+>>         }
+>>       }
+>>     })
+>>     export default Component
+>> #### in app/javascript/components/SightPoster/PlaceList.vue before .place:hover { add
+>>     .place.selected {
+>>       @apply bg-indigo-800;
+>>     }
+>>     .place.selected:hover{
+>>       @apply bg-indigo-700;
+>>     }
+>> #### in app/models/post.rb add
+>>     attr_accessor :sight_place_id
+>> #### in app/controllers/post_controller.rb in def permitted_params add
+>>     :sight_place_id,
+>> #### in app/services/post/creator.rb after when "Status" then create_a_status_update add
+>>     when "Sight" then create_a_sight_update
+>> #### in app/services/post/creator.rb inside private add
+>>     def place
+>>       @place ||= begin
+>>         place = Place.find(params[:sight_place_id])
+>>       end
+>>     end
+>>     def create_a_sight_update
+>>       sight = Sight.new(
+>>         place: place,
+>>         activity_type: Sight::CHECKIN
+>>       )
+>>       post.postable = sight
+>>       post.user = creator
+>>       post.thread = thread
+>>       post.save
+>>       if post.persisted?
+>>         attach_pictures!
+>>       end
+>>       post.persisted?
+>>     end
+>> #### in app/javascript/components/SightPoster/index.vue after <div id="sight"> add
+>>     <input type="hidden" name="post[sight_place_id" :value="selectedPlace.id">
+>> #### in app/javascript/components/SightPoster/index.vue in export default {...} after components: { ... }, add
+>>     computed:{
+>>         selectedPlace(){
+>>             return this.$store.state.sight.selectedPlace || {}
+>>         }
+>>     }
+> ## Crawling in the Background
+>> #### in Gemfile add
+>>     gem 'delayed_job_active_record', '~> 4.1', '>= 4.1.5'
+>> #### 
+>>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g delayed_job:active_record
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:migrate
+>> #### in config/application.rb add
+>>     config.active_job.queue_adapter = :delayed_job
+>> #### 
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g job PlaceCrawler
+>> #### in app/jobs/place_crawler_job.rb change def perform(*args) ... end with
+>>     def perform(name, lat:, lng:)
+>>       Place::Crawler.call(name, lat: lat, lng: lng)
+>>     end
+>> #### in app/controllers/ap1/v1/places_controller.rb change Place::Crawler.call(keyword, lat: lat, lng: lng) with
+>>     PlaceCrawlerJob.perform_later(keyword, lat: lat, lng: lng)
+>> #### 
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails jobs:work
+>> #### in docker-compose.yml
+>> #### - in web_infinumnetwork: \n environment: add
+>>     - DELAYED_JOB_HOST=delayed_job_infinumnetwork
+>> #### - before database_infinumnetwork: add
+>>     delayed_job_infinumnetwork:
+>>         build:
+>>           context: .
+>>           args:
+>>             USER_ID: "${USER_ID:-1000}"
+>>             GROUP_ID: "${GROUP_ID:-1000}"
+>>         command: ./bin/rails jobs:work
+>>         volumes: 
+>>           - ./infinumnetwork:/opt/app
+>>           - gem_cache_infinumnetwork:/gems
+>>         env_file: 
+>>           - .env/development/database_infinumnetwork
+>>           - .env/development/web_infinumnetwork
+>>         environment: 
+>>           - DELAYED_JOB_HOST=0.0.0.0
