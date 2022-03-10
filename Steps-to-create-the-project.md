@@ -5,16 +5,16 @@
 >>     gem 'factory_bot_rails', '~> 6.1'
 >> #### in development group add
 >>     gem 'annotate', '~> 3.1', '>= 3.1.1'  
->     docker-compose exec web_infinumnetwork bundle           
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g rspec:install
+>     docker-compose exec web_infinum bundle           
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g rspec:install
 > ## create a file spec/support/factory_bot.rb and add
 >>     RSpec.configure do |config|
 >>       config.include FactoryBot::Syntax::Methods
 >>     end
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g annotate:install
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g annotate:install
 # 02. Create the models
 > ## User
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model user username:uniq first_name last_name email:uniq is_public:boolean
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model user username:uniq first_name last_name email:uniq is_public:boolean
 >> ## in migration file in create_table :user ... end change all
 >>     t.string :username, null: false
 >>     t.string :first_name, null: false
@@ -23,7 +23,7 @@
 >>     t.boolean :is_public, null: false, default: true        
 >>     t.timestamps
 > ## Bond
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model bond user_id:bigint friend_id:bigint state
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model bond user_id:bigint friend_id:bigint state
 >> ## in migration file in def change ... end change all
 >>     create_table :bonds do |t|
 >>       t.bigint :user_id, null: false
@@ -35,12 +35,12 @@
 >>     add_foreign_key :bonds, :users, column: :user_id
 >>     add_foreign_key :bonds, :users, column: :friend_id
 > ## Post
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model post user_id:bigint thread_id:bigint postable:references{polymorphic}
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model post user_id:bigint thread_id:bigint postable:references{polymorphic}
 >> ## in migration file after create_table ... end add
 >>     add_foreign_key :posts, :users, column: :user_id
 >>     add_foreign_key :posts, :posts, column: :thread_id
 > ## Picture
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model picture post_id:bigint caption
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model picture post_id:bigint caption
 >> ## in migration file in def change ... end change all
 >>     create_table :pictures do |t|
 >>       t.bigint :post_id, null: false
@@ -49,7 +49,7 @@
 >>     end
 >>     add_foreign_key :pictures, :posts
 > ## Status
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model status text
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model status text
 >> ## in migration file after t.string :text add
 >>     , null: false
 > ## Place
@@ -59,12 +59,12 @@
 >> #### in config/database.yml change adapter: postgresql with  
 >>>    adapter: postgis 
 >> #### 
->>    docker-compose exec web_infinumnetwork bundle
->> #### in docker-compose.yml in database_infinumnetwork: change postgres with
+>>    docker-compose exec web_infinum bundle
+>> #### in docker-compose.yml in database_infinum: change postgres with
 >>>     postgis/postgis
->>     docker-compose exec web_infinumnetwork bundle exec rake db:gis:setup
+>>     docker-compose exec web_infinum bundle exec rake db:gis:setup
 >> ####
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model Place locale coordinate:st_point name place_type
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model Place locale coordinate:st_point name place_type
 >> ## in migration file in def change ... end change all
 >>     create_table :places do |t|
 >>       t.string :locale, null: false
@@ -80,11 +80,11 @@
 >>     add_index :places, :coordinate, using: :gist
 >>     add_index :places, [:locale, :coordinate], unique: true
 > ## Sight
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g model Sight place:references activity_type
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g model Sight place:references activity_type
 >> ## in migration file after t.string :activity_type add
 >>     , null: false
 >> ####
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:migrate
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails db:migrate
 > ## Validating Data
 >> ## in app/models/user.rb add
 >>     validates :email, uniqueness: true
@@ -163,9 +163,9 @@
 # 03. Session and Authentication
 > ## Setting up tailwind
 >> #### in Dockerfile after nodejs yarn add npm                     
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork npm install tailwindcss@1.9.6 --save-dev
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum npm install tailwindcss@1.9.6 --save-dev
 >> #### in app/javascript/ create a folder css 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork npx tailwindcss init app/javascript/css/tailwind.js
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum npx tailwindcss init app/javascript/css/tailwind.js
 >> #### create a file app/javascript/css/application.css and add
 >>     @import "tailwindcss/base";
 >>     @import "tailwindcss/components";
@@ -179,14 +179,14 @@
 >> #### in Gemfile add
 >>     gem 'devise', '~> 4.7', '>= 4.7.3'
 >> ####
->>     docker-compose exec web_infinumnetwork bundle
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g devise:install
+>>     docker-compose exec web_infinum bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g devise:install
 >> #### in config/enviroments/development.rb add
 >>     config.action_mailer.default_url_options = { host: 'localhost', port: 3000 }
 >> #### in config/initializers/devise.rb change please-change-me-at-config-initializers-devise@example.com with
 >>     no-reply@infinum.com
 >> ####
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller home index
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g controller home index
 >> #### in app/views/home/index.html.erb change all
 >>     <p>Home page</p>
 >> #### in config/routes.rb addl
@@ -195,14 +195,14 @@
 >>     <p class="notice"><%= notice %></p>
 >>     <p class="alert"><%= alert %></p>
 >> ####
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g devise:views
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g devise:views
 >> ####
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g devise user
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g devise user
 >> #### in migration file delete
 >>     t.string :email,              null: false, default: ""
 >>     add_index :users, :email,                unique: true
 >> ####
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:migrate
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails db:migrate
 > ## Setting Up the layout
 >> #### create a file app/views/layouts/session.html.erb and add
 >>      <!DOCTYPE html>
@@ -533,7 +533,7 @@
 >> #### in Gemfile add
 >>     gem 'letter_opener_web', '~> 1.4'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec web_infinum bundle
 >> #### in config/routes.rb add
 >>     if Rails.env.development?
 >>       mount LetterOpenerWeb::Engine, at: "/letter_opener"
@@ -564,7 +564,7 @@
 >> #### in Gemfile add
 >>     gem 'evil_icons', '~> 1.10', '>= 1.10.1'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec web_infinum bundle
 >> #### in app/assets/stylesheets/application.css add
 >>     *= require evil-icons
 >> #### in app/views/layout/application.html.erb before </head> add
@@ -575,7 +575,7 @@
 >>       <div class="container mx-auto">
 >>         <header>
 >>           <div class="flex items-center flex-shrink-0">
->>            <h1 class="title">infinumnetwork</h1>
+>>            <h1 class="title">infinum</h1>
 >>           </div>
 >>           <div class="actions">
 >>            <div class="relative">
@@ -685,7 +685,7 @@
 >> #### in Gemfile add
 >>     gem 'premailer-rails', '~> 1.11', '>= 1.11.1'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec web_infinum bundle
 >> #### in app/views/layouts/mailer.html.erb change all
 >>     <!DOCTYPE html>
 >>     <html>
@@ -764,7 +764,7 @@
 >> #### in app/views/devise/mailer/reset_password_instructions.html.erb after @token add
 >>     , class: "button"
 # 04. Building the Timeline
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Timelines index show --no-test-framework --no-assets
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g controller Timelines index show --no-test-framework --no-assets
 > #### in config/routes.rb change get 'timelines/index' \n get 'timelines/show' with
 >     authenticate :user do
 >      resources :timelines,
@@ -774,9 +774,9 @@
 >> #### create a file app/views/layouts/_header.html.erb and add
 >>     <head>
 >>       <% if content_for?(:page_title) %>
->>         <title>infinumNetwork - <%= yield :page_title %></title>
+>>         <title>infinum - <%= yield :page_title %></title>
 >>       <% else %>
->>         <title>infinumNetwork</title>
+>>         <title>infinum</title>
 >>       <% end %>
 >>       <%= csrf_meta_tags %>
 >>       <%= csp_meta_tag %>
@@ -792,7 +792,7 @@
 >>     <nav class="topnav">
 >>       <div class="flex item-center flex-shrink-0">
 >>         <%= link_to timelines_path do %>
->>           <h1>infinumnetwork</h1>
+>>           <h1>infinum</h1>
 >>         <% end %>
 >>       </div>
 >>       <div class="block flex-grow flex items-center w-auto">
@@ -1099,9 +1099,9 @@
 >> #### in Gemfile add
 >>     gem 'active_decorator', '~> 1.3', '>= 1.3.4'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle 
+>>     docker-compose exec web_infinum bundle 
 >> #### 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g decorator User
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g decorator User
 >> #### move name and profile_picture_url from app/models/user.rb to app/decorators/user_decorator.rb
 >> #### in app/helpers/timeline_helper.rb delete def humanized_activity_type(sight) ... end
 >> #### create a file app/decorators/sight_decorator.rb and add
@@ -1128,7 +1128,7 @@
 >>       where(user: poster)
 >>     }
 > ## Say Something
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Posts create --no-test-framework --no-assets
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g controller Posts create --no-test-framework --no-assets
 >> #### in config/routes.rb delete get 'posts/create'
 >> #### in config/routes.rb after param: :username, (inline with resources :timelines) add
 >>     resources :posts, only: [:create, :show]
@@ -1435,8 +1435,8 @@
 >>     <div class="poster flex <%= "p-3" unless thread %>">
 # 05. Pictures
 > ## Setup Active Storage
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails active_storage:install
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:migrate
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails active_storage:install
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails db:migrate
 > ## Update picture model
 >> #### in app/models/picture.rb add
 >>     has_one_attached :file
@@ -1650,7 +1650,7 @@
 >>     if post.persisted?
 >>       attach_pictures!
 >>     end
-> ## Showing the Pictures
+> ## Showing the Pictures
 >> #### in app/views/timelines/_line.html.erb after <% show_replies = local_assigns.fetch(:show_replies, false) %\> add
 >>     <% pictures = post.pictures.with_attached_file %>
 >> #### in app/views/timelines/_line.html.erb before <div class="line flex" data-post-path="<%= post_path(post) %\>"\> add
@@ -1703,9 +1703,9 @@
 >>     }
 # 06. Places and Queues
 > ## Add Vue.js and google maps credentials
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails webpacker:install:vue
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails webpacker:install:vue
 >> ####
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bash
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bash
 >> ####
 >>     EDITOR="nano" bin/rails credentials:edit
 >> ####
@@ -2010,7 +2010,7 @@
 >>       }
 >>     </style>
 > ## Centralizing States via the Vuex Store
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/yarn add vuex@^3.1.3
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/yarn add vuex@^3.1.3
 >> #### create a file app/javascript/store/index.js and add
 >>     import Vue from "vue"
 >>     import Vuex from "vuex"
@@ -2093,11 +2093,11 @@
 >>       end
 >>     end
 >> #### Reset db
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:drop db:create db:migrate
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails db:drop db:create db:migrate
 >> #### in Gemfile add
 >>     gem 'faraday', '~> 1.3'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
+>>     docker-compose exec web_infinum bundle
 >> #### create a file app/services/place/crawler.rb and add
 >>     class Place::Crawler < ApplicationService
 >>       attr_reader :keyword, :lat, :lng
@@ -2172,8 +2172,8 @@
 >> #### in Gemfile add
 >>     gem 'active_model_serializers', '~> 0.10.12'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Api::V1::PlacesController --no-assets
+>>     docker-compose exec web_infinum bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g controller Api::V1::PlacesController --no-assets
 >> #### in app/controllers/api/v1/places_controller.rb add
 >>     def index
 >>       keyword = params.fetch(:keyword)
@@ -2183,7 +2183,7 @@
 >>       render json: Place::Finder.call(keyword, lat: lat, lng: lng)
 >>     end
 >> #### 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g serializer Place
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g serializer Place
 >> #### in app/serializers/place_serialize.rb change all
 >>     attributes :id,
 >>       :locale,
@@ -2279,7 +2279,7 @@
 >>       this.unsubscribe()
 >>     },
 >> #### 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/yarn add lodash@4.17.15
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/yarn add lodash@4.17.15
 >> #### in app/javascript/components/SightPoster/PlaceFinder.vue after v-model="keyword" add
 >>     v-on:keyup="findPlace"
 >> #### in app/javascript/components/SightPoster/PlaceFinder.vue after import Vue from "vue" add
@@ -2388,13 +2388,13 @@
 >> #### in Gemfile add
 >>     gem 'delayed_job_active_record', '~> 4.1', '>= 4.1.5'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g delayed_job:active_record
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails db:migrate
+>>     docker-compose exec web_infinum bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g delayed_job:active_record
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails db:migrate
 >> #### in config/application.rb add
 >>     config.active_job.queue_adapter = :delayed_job
 >> #### 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g job PlaceCrawler
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g job PlaceCrawler
 >> #### in app/jobs/place_crawler_job.rb change def perform(*args) ... end with
 >>     def perform(name, lat:, lng:)
 >>       Place::Crawler.call(name, lat: lat, lng: lng)
@@ -2402,12 +2402,12 @@
 >> #### in app/controllers/ap1/v1/places_controller.rb change Place::Crawler.call(keyword, lat: lat, lng: lng) with
 >>     PlaceCrawlerJob.perform_later(keyword, lat: lat, lng: lng)
 >> #### 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails jobs:work
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails jobs:work
 >> #### in docker-compose.yml
->> #### - in web_infinumnetwork: \n environment: add
->>     - DELAYED_JOB_HOST=delayed_job_infinumnetwork
->> #### - before database_infinumnetwork: add
->>     delayed_job_infinumnetwork:
+>> #### - in web_infinum: \n environment: add
+>>     - DELAYED_JOB_HOST=delayed_job_infinum
+>> #### - before database_infinum: add
+>>     delayed_job_infinum:
 >>         build:
 >>           context: .
 >>           args:
@@ -2415,16 +2415,16 @@
 >>             GROUP_ID: "${GROUP_ID:-1000}"
 >>         command: ./bin/rails jobs:work
 >>         volumes: 
->>           - ./infinumnetwork:/opt/app
->>           - gem_cache_infinumnetwork:/gems
+>>           - ./infinum:/opt/app
+>>           - gem_cache_infinum:/gems
 >>         env_file: 
->>           - .env/development/database_infinumnetwork
->>           - .env/development/web_infinumnetwork
+>>           - .env/development/database_infinum
+>>           - .env/development/web_infinum
 >>         environment: 
 >>           - DELAYED_JOB_HOST=0.0.0.0
 # 07. Friendship
 > ## The Settings Page
->     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Settings::Users show update --no-assets --no-test-framework
+>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g controller Settings::Users show update --no-assets --no-test-framework
 >> #### in config/routes.rb change get 'users/show' \n get 'users/update' with
 >>     resource :user, only: [:show, :update]
 >> #### rename app/helpers/timeline_helper.rb to app/helpers/page_type_helper.rb and change module TimelinesHelper with
@@ -2561,8 +2561,8 @@
 >> #### in Gemfile add
 >>     gem 'bali', '~> 6.0', '>= 6.0.1'
 >> #### 
->>     docker-compose exec web_infinumnetwork bundle
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g rules user
+>>     docker-compose exec web_infinum bundle
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g rules user
 >> #### in app/rules/user_rules.rb add
 >>     can :see_timeline do |user, current_user|
 >>       user.is_public? ||
@@ -2767,7 +2767,7 @@
 >>       end
 >>     end
 >> #### 
->>     docker-compose exec --user "$(id -u):$(id -g)" web_infinumnetwork bin/rails g controller Bonds --no-helper --no-assets --no-test-framework
+>>     docker-compose exec --user "$(id -u):$(id -g)" web_infinum bin/rails g controller Bonds --no-helper --no-assets --no-test-framework
 >> #### in app/controllers/bonds_controller.rb add
 >>     def follow
 >>       unless can? :follow, visited_user
